@@ -40,6 +40,9 @@ QUICK: list[list[str]] = [
     [sys.executable, "-m", "ruff", "check", "."],
     [sys.executable, "tools/gen_machine.py", "--check", "machines/small-line"],
     [sys.executable, "-m", "pytest", "-q", "tests/machine"],
+    ["cmake", "-S", "machines/small-line/plc/tests", "-B", "build/small-line"],
+    ["cmake", "--build", "build/small-line", "-j4"],
+    ["ctest", "--test-dir", "build/small-line", "--output-on-failure"],
 ]
 
 FULL: list[list[str]] = [

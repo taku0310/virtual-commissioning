@@ -174,7 +174,7 @@ void line_run(line_t *l, const line_in_t *in, line_out_t *out, PLC_TIME dt);
 
 工程、出力、制限時間、停止条件、復帰は設計書6章のとおり。数値は搬送10秒、下降3秒、保持0.5秒、上昇3秒、排出10秒、排出の確認0.5秒。異常のとき、ドアが開いたことを `door_opened` に覚え、そのあと閉まったスキャンで原因が1つも残っていなければ `LINE_WAIT` に戻る。原因が残っていれば `door_opened` を消し、もう一度の開け閉めを求める。
 
-- [ ] **Step 1: 失敗するテストを書く**（`test_line.c`。`dt` は10 ms。時間は `dt` を足して進め、実時間は待たない）
+- [x] **Step 1: 失敗するテストを書く**（`test_line.c`。`dt` は10 ms。時間は `dt` を足して進め、実時間は待たない）
 
 | テスト | 確かめること |
 |---|---|
@@ -193,11 +193,11 @@ void line_run(line_t *l, const line_in_t *in, line_out_t *out, PLC_TIME dt);
 
 `test_register.c`: プロセスイメージに要件定義書5.3の代役PLCの番地で値を置き、1スキャンごとに出力の番地を見る。接続状態が0、1、2のとき `online` は false、true、false。`%IX1.0` を立てると `%QX0.0` と `%QX0.2` が立つ。
 
-- [ ] **Step 2:** `cmake -S machines/small-line/plc/tests -B build/small-line -DCMAKE_BUILD_TYPE=Debug && cmake --build build/small-line && ctest --test-dir build/small-line --output-on-failure` → ビルドが失敗する
-- [ ] **Step 3:** 実装する。コンパイルは `-Wall -Wextra -Werror`。部品のソースは `parts/soft-program-app` の `softplc_core` にあたるファイルを直接使う
-- [ ] **Step 4:** Step 2 のコマンドが全件合格する
-- [ ] **Step 5:** Step 2 の3コマンドを `QUICK` に足す → `python3 scripts/check.py --quick` が60秒以内に0で終わる
-- [ ] **Step 6:** コミット `小型設備の試験用PLCプログラムを追加`
+- [x] **Step 2:** `cmake -S machines/small-line/plc/tests -B build/small-line -DCMAKE_BUILD_TYPE=Debug && cmake --build build/small-line && ctest --test-dir build/small-line --output-on-failure` → ビルドが失敗する
+- [x] **Step 3:** 実装する。コンパイルは `-Wall -Wextra -Werror`。部品のソースは `parts/soft-program-app` の `softplc_core` にあたるファイルを直接使う
+- [x] **Step 4:** Step 2 のコマンドが全件合格する
+- [x] **Step 5:** Step 2 の3コマンドを `QUICK` に足す → `python3 scripts/check.py --quick` が60秒以内に0で終わる
+- [x] **Step 6:** コミット `小型設備の試験用PLCプログラムを追加`
 
 ### Task 7: まとめて起動
 

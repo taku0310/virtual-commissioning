@@ -1,0 +1,187 @@
+/* 小型設備の論理の単体テスト。時間の期待値は設計書6.2の数字をそのまま書く。 */
+#include "line.h"
+#include "test_util.h"
+
+#define SCAN_MS 10
+
+static line_t     g_l;
+static line_in_t  g_in;
+static line_out_t g_out;
+
+static void scan(void) { line_run(&g_l, &g_in, &g_out, PLC_TIME_MS(SCAN_MS)); }
+static void scan_ms(int ms) { for (int t = 0; t < ms; t += SCAN_MS) scan(); }
+
+#define CHECK_OUT(conv, cyl, stop, lamp)      \
+    do {                                      \
+        CHECK_EQ_INT(g_out.conv_run, conv);   \
+        CHECK_EQ_INT(g_out.cyl_down, cyl);    \
+        CHECK_EQ_INT(g_out.stopper, stop);    \
+        CHECK_EQ_INT(g_out.lamp_green, lamp); \
+    } while (0)
+#define CHECK_FAULT()                          \
+    do {                                       \
+        CHECK_EQ_INT(g_l.step, LINE_FAULT);    \
+        CHECK_OUT(0, 0, 0, 0);                 \
+    } while (0)
+
+/* つながっていて、ワークがなく、シリンダが上にある。 */
+static void setup(void) {
+    memset(&g_l, 0, sizeof g_l);
+    g_in = (line_in_t){.online = true, .cyl_up = true, .estop_ok = true, .door_closed = true};
+    scan();
+    CHECK_EQ_INT(g_l.step, LINE_WAIT);
+}
+
+static void to_convey(void) { setup(); g_in.work_present = true; scan(); g_in.work_present = false; }
+static void to_lower(void)  { to_convey(); g_in.work_at_stopper = true; scan(); }
+static void to_hold(void)   { to_lower(); g_in.cyl_up = false; scan(); g_in.cyl_down = true; scan(); }
+static void to_raise(void)  { to_hold(); scan_ms(500); }
+static void to_eject(void)  { to_raise(); g_in.cyl_down = false; scan(); g_in.cyl_up = true; scan(); }
+
+static void close_after_open(void) {
+    g_in.door_closed = false; scan();
+    g_in.door_closed = true;  scan();
+}
+
+static void test_one_cycle(void) {
+    setup();      CHECK_OUT(0, 0, 1, 1);
+    to_convey();  CHECK_EQ_INT(g_l.step, LINE_CONVEY); CHECK_OUT(1, 0, 1, 1);
+    to_lower();   CHECK_EQ_INT(g_l.step, LINE_LOWER);  CHECK_OUT(0, 1, 1, 1);
+    to_hold();    CHECK_EQ_INT(g_l.step, LINE_HOLD);   CHECK_OUT(0, 1, 1, 1);
+    to_raise();   CHECK_EQ_INT(g_l.step, LINE_RAISE);  CHECK_OUT(0, 0, 1, 1);
+    to_eject();   CHECK_EQ_INT(g_l.step, LINE_EJECT);  CHECK_OUT(1, 0, 0, 1);
+    g_in.work_at_stopper = false;
+    scan_ms(500);
+    CHECK_EQ_INT(g_l.step, LINE_WAIT); CHECK_OUT(0, 0, 1, 1);
+}
+
+static void test_hold_time(void) {
+    to_hold();
+    scan_ms(490); CHECK_EQ_INT(g_l.step, LINE_HOLD);
+    scan();       CHECK_EQ_INT(g_l.step, LINE_RAISE);
+}
+
+static void test_eject_needs_continuous_clear(void) {
+    to_eject();
+    g_in.work_at_stopper = false; scan_ms(400);
+    g_in.work_at_stopper = true;  scan();
+    g_in.work_at_stopper = false;
+    scan_ms(490); CHECK_EQ_INT(g_l.step, LINE_EJECT);
+    scan();       CHECK_EQ_INT(g_l.step, LINE_WAIT);
+}
+
+static void test_conveyor_needs_cyl_up(void) {
+    to_convey(); CHECK_EQ_INT(g_out.conv_run, 1);
+    g_in.cyl_up = false; scan();
+    CHECK_EQ_INT(g_l.step, LINE_CONVEY); CHECK_EQ_INT(g_out.conv_run, 0);
+    to_eject(); CHECK_EQ_INT(g_out.conv_run, 1);
+    g_in.cyl_up = false; scan();
+    CHECK_EQ_INT(g_out.conv_run, 0);
+}
+
+static void check_timeout(void (*enter)(void), line_step_t step, int limit_ms) {
+    enter();
+    CHECK_EQ_INT(g_l.step, step);
+    scan_ms(limit_ms - SCAN_MS); CHECK_EQ_INT(g_l.step, step);
+    scan();                      CHECK_FAULT();
+}
+
+static void test_timeouts(void) {
+    check_timeout(to_convey, LINE_CONVEY, 10000);
+    check_timeout(to_lower,  LINE_LOWER,  3000);
+    check_timeout(to_raise,  LINE_RAISE,  3000);
+    check_timeout(to_eject,  LINE_EJECT,  10000);
+}
+
+static void test_wait_has_no_timeout(void) {
+    setup(); scan_ms(60000); CHECK_EQ_INT(g_l.step, LINE_WAIT);
+}
+
+static void test_stop_causes_same_scan(void) {
+    to_convey(); g_in.online = false;      scan(); CHECK_FAULT();
+    to_convey(); g_in.estop_ok = false;    scan(); CHECK_FAULT();
+    to_lower();  g_in.door_closed = false; scan(); CHECK_FAULT();
+    to_lower();  g_in.cyl_down = true;     scan(); CHECK_FAULT(); /* 上限と下限が同時にON */
+}
+
+static void test_waits_before_first_connection(void) {
+    memset(&g_l, 0, sizeof g_l); memset(&g_in, 0, sizeof g_in);
+    scan_ms(1000);
+    CHECK_EQ_INT(g_l.step, LINE_WAIT); CHECK_OUT(0, 0, 0, 0);
+    g_in = (line_in_t){.online = true, .cyl_up = true, .estop_ok = true, .door_closed = true};
+    scan();
+    CHECK_EQ_INT(g_l.step, LINE_WAIT); CHECK_OUT(0, 0, 1, 1);
+}
+
+static void test_no_restart_without_door(void) {
+    to_convey();
+    g_in.online = false; scan_ms(200);
+    g_in.online = true;  scan_ms(5000);
+    CHECK_FAULT();
+}
+
+/* 切れている間、入力は全部0になる。0になったドアを「開いた」と数えてはいけない。 */
+static void test_comm_loss_with_zeroed_inputs_does_not_reset(void) {
+    to_convey();
+    const line_in_t before = g_in;
+    memset(&g_in, 0, sizeof g_in); scan_ms(200);
+    g_in = before;                 scan_ms(5000);
+    CHECK_FAULT();
+}
+
+static void test_reset_by_door(void) {
+    to_convey();
+    g_in.online = false; scan();
+    g_in.online = true;  scan(); CHECK_FAULT();
+    g_in.door_closed = false; scan_ms(500); CHECK_FAULT();
+    g_in.door_closed = true;  scan();
+    CHECK_EQ_INT(g_l.step, LINE_WAIT); CHECK_OUT(0, 0, 1, 1);
+}
+
+static void test_door_open_fault_resets_on_close(void) {
+    to_convey();
+    g_in.door_closed = false; scan(); CHECK_FAULT();
+    g_in.door_closed = true;  scan(); CHECK_EQ_INT(g_l.step, LINE_WAIT);
+}
+
+static void test_reset_refused_while_cause_remains(void) {
+    to_convey();
+    g_in.cyl_down = true; scan(); CHECK_FAULT();
+    close_after_open();           CHECK_FAULT();
+    g_in.cyl_down = false; scan_ms(1000); CHECK_FAULT();
+    close_after_open();           CHECK_EQ_INT(g_l.step, LINE_WAIT);
+}
+
+static void test_restart_with_work_at_stopper(void) {
+    to_lower();
+    g_in.door_closed = false; scan(); CHECK_FAULT();
+    g_in.door_closed = true;  scan(); CHECK_EQ_INT(g_l.step, LINE_WAIT);
+    scan(); CHECK_EQ_INT(g_l.step, LINE_LOWER); CHECK_OUT(0, 1, 1, 1);
+}
+
+/* 前の工程で使った時間が、次の工程や復帰のあとに残らない。 */
+static void test_timers_restart_after_reset(void) {
+    to_convey(); scan_ms(9000);
+    close_after_open();
+    g_in.work_present = true; scan(); CHECK_EQ_INT(g_l.step, LINE_CONVEY);
+    scan_ms(9000); CHECK_EQ_INT(g_l.step, LINE_CONVEY);
+}
+
+int main(void) {
+    test_one_cycle();
+    test_hold_time();
+    test_eject_needs_continuous_clear();
+    test_conveyor_needs_cyl_up();
+    test_timeouts();
+    test_wait_has_no_timeout();
+    test_stop_causes_same_scan();
+    test_waits_before_first_connection();
+    test_no_restart_without_door();
+    test_comm_loss_with_zeroed_inputs_does_not_reset();
+    test_reset_by_door();
+    test_door_open_fault_resets_on_close();
+    test_reset_refused_while_cause_remains();
+    test_restart_with_work_at_stopper();
+    test_timers_restart_after_reset();
+    TEST_REPORT("test_line");
+}
