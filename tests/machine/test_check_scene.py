@@ -76,6 +76,21 @@ def test_unknown_signal(copy):
     assert "S_CYL_TOP" in r.stdout and "S_CYL_UP" in r.stdout
 
 
+def test_part_without_params(copy):
+    """番地のない部品は、設定（params）がなくてもよい。番地が要る部品なら、どの部品かを示す。"""
+    scene = json.loads((copy / SCENE).read_text(encoding="utf-8"))
+    scene["parts"].append({"id": "floor"})
+    (copy / SCENE).write_text(json.dumps(scene), encoding="utf-8")
+    r = run_check(copy)
+    assert r.returncode == 0, r.stdout + r.stderr
+
+    del next(p for p in scene["parts"] if p["id"] == "stopper")["params"]
+    (copy / SCENE).write_text(json.dumps(scene), encoding="utf-8")
+    r = run_check(copy)
+    assert r.returncode == 1
+    assert "Y_STOPPER" in r.stdout and "stopper" in r.stdout
+
+
 def test_unreadable_scene(copy):
     (copy / SCENE).unlink()
     r = run_check(copy)
@@ -83,12 +98,22 @@ def test_unreadable_scene(copy):
     assert "scene.json" in r.stderr
 
 
-@pytest.mark.parametrize(("given", "expected"), [(None, "1000"), ("0", "0")])
-def test_default_input_timeout(given, expected):
+@pytest.mark.parametrize(("dotenv", "shell", "expected"), [
+    (None, None, "1000"),
+    ("0", None, "0"),
+    (None, "0", "0"),
+    ("0", "500", "500"),
+])
+def test_input_timeout_setting(tmp_path, dotenv, shell, expected):
+    """既定値、.env、環境変数の順に強い。手元の .env に左右されないよう、写しで調べる。"""
+    shutil.copy(ROOT / "compose.yml", tmp_path)
+    shutil.copytree(LINE, tmp_path / "machines" / "small-line")
+    if dotenv is not None:
+        (tmp_path / ".env").write_text(f"VRIO_INPUT_TIMEOUT_MS={dotenv}\n", encoding="utf-8")
     env = {k: v for k, v in os.environ.items() if k != "VRIO_INPUT_TIMEOUT_MS"}
-    if given is not None:
-        env["VRIO_INPUT_TIMEOUT_MS"] = given
-    r = subprocess.run(["docker", "compose", "-f", "compose.yml", "config", "--format", "json"], cwd=ROOT, env=env,
+    if shell is not None:
+        env["VRIO_INPUT_TIMEOUT_MS"] = shell
+    r = subprocess.run(["docker", "compose", "config", "--format", "json"], cwd=tmp_path, env=env,
                        capture_output=True, text=True, timeout=30)
     assert r.returncode == 0, r.stderr
     adapter = json.loads(r.stdout)["services"]["eic202-line1-adapter"]

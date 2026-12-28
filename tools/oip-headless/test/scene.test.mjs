@@ -100,6 +100,27 @@ test('ドアは、指示したほうの向きにだけ動く', () => {
   assert.ok(sim.doorClosed())
 })
 
+/** 安全ドアの部品だけを change で変えたシーン */
+const withDoor = (change) => {
+  const { scene } = oip.project
+  return { ...oip, project: { ...oip.project, scene: { ...scene, parts: scene.parts.flatMap((p) => (p.id === 'door' ? change(p) : [p])) } } }
+}
+
+test('ドアの部品の名前と番地を変えても、開け閉めできる', () => {
+  sim.dispose()
+  sim = openSim(withDoor((p) => [{ ...p, id: 'gate-2', params: { ...p.params, tag: '%IX1.3' } }]))
+  run(1)
+  assert.ok(sim.doorClosed())
+  sim.setDoor(false)
+  run(1)
+  assert.equal(sim.sensors()['%IX1.3'], false)
+  assert.equal(sim.doorClosed(), false)
+})
+
+test('安全ドアがちょうど1つでなければ、理由を出して始めない', () => {
+  assert.throws(() => openSim(withDoor(() => [])), /安全ドア.*0個/)
+})
+
 test('信号の変化と、投入と排出が、起きた順に残る', () => {
   conveyToStopper()
   run(1, STOP)

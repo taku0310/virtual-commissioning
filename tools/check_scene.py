@@ -38,7 +38,7 @@ def problems(machine: Path) -> list[str]:
     signals = {row["name"]: row for row in modbus_map(machine)}
     links = read_csv(machine / "oip" / "signals.csv")
     scene = json.loads((machine / "oip" / "scene.json").read_text(encoding="utf-8"))
-    params = {part["id"]: part["params"] for part in scene["parts"]}
+    params = {part["id"]: part.get("params", {}) for part in scene["parts"]}
 
     found = []
     for link in links:
