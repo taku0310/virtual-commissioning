@@ -37,11 +37,15 @@ BASE: list[list[str]] = [
 ]
 
 QUICK: list[list[str]] = [
-    # e.g. ["npm", "run", "lint"], ["swift", "test"]
+    [sys.executable, "-m", "ruff", "check", "."],
 ]
 
 FULL: list[list[str]] = [
-    # e.g. ["npm", "run", "build"], ["xcodebuild", "test", "-scheme", "App"]
+    # The parts' own unit tests, at the versions this repository pins.
+    [sys.executable, "-m", "pytest", "-q", "parts/softplc-io-sim"],
+    ["cmake", "-S", "parts/soft-program-app", "-B", "build/soft-program-app", "-DSOFTPLC_WERROR=ON"],
+    ["cmake", "--build", "build/soft-program-app", "-j4"],
+    ["ctest", "--test-dir", "build/soft-program-app", "--output-on-failure"],
 ]
 
 EMPTY_MESSAGE = (

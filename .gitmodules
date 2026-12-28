@@ -1,0 +1,6 @@
+[submodule "parts/softplc-io-sim"]
+	path = parts/softplc-io-sim
+	url = https://github.com/taku0310/softplc-io-sim.git
+[submodule "parts/soft-program-app"]
+	path = parts/soft-program-app
+	url = https://github.com/taku0310/soft-program-app.git

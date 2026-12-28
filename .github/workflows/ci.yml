@@ -15,10 +15,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.x"
+          python-version: "3.12"
+
+      - name: 開発用の道具を入れる
+        run: python3 -m pip install -r requirements-dev.txt
 
       - name: 設定ファイル（JSON / YAML）の形式チェック
         run: python3 scripts/ci/validate_configs.py
@@ -34,19 +39,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.x"
+          python-version: "3.12"
+
+      - name: 開発用の道具を入れる
+        run: python3 -m pip install -r requirements-dev.txt
 
       - name: 設定ファイル（JSON / YAML）の形式チェック
         run: python3 scripts/ci/validate_configs.py
 
       - name: レビューCSVの形式チェック（未完了の指摘があっても失敗にしない）
         run: python3 scripts/ci/validate_reviews.py
-
-      - name: "ベース専用: プロジェクト固有名の混入チェック（複製先ではこのステップを削除）"
-        run: python3 scripts/ci/check_no_project_names.py
 
       - name: scripts/check.py（QUICK + FULL）
         run: python3 scripts/check.py

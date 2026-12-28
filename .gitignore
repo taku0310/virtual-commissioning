@@ -27,3 +27,8 @@ __pycache__/
 
 # /verify の出典の写しなど（git に入れない）
 .cache/
+
+# Tools
+.ruff_cache/
+.pytest_cache/
+*.egg-info/
