@@ -97,23 +97,23 @@
 
 判定をadapter側に置くのは、serviceが落ちたときにも効かせるためである。
 
-- [ ] **Step 1:** 既定ブランチの最新（`23aa89f`）から、同名の作業ブランチを作り直す
-- [ ] **Step 2: 失敗するCの試験を書く**
+- [x] **Step 1:** 既定ブランチの最新（`23aa89f`）から、同名の作業ブランチを作り直す
+- [x] **Step 2: 失敗するCの試験を書く**
   - `link_timeout_parse`: `NULL`→0、`""`→0、`"1000"`→1000、`"-1"`、`"1s"`、`"3600001"`→-1
   - `link_disabled_always_true`: timeout 0 なら、回数が変わらなくても true
   - `link_refuses_until_first_write`: timeout 1000、回数5で開始 → 同じ5では false、6で true
   - `link_expires`: 6になったのが t=2000 → t=2999 は true、t=3000 は false、7になると true
   - `link_count_wraps`: 0xFFFFFFFF → 0 も書き込みと数える
-- [ ] **Step 3:** `cmake -S adapter -B build-unit && cmake --build build-unit`。Expected: `vrio_link.h` がないため失敗
-- [ ] **Step 4:** `vrio_link.c` を書き、`ctest --test-dir build-unit` が合格
-- [ ] **Step 5: 失敗するPythonの試験を書く。** `test_modbus_write_counted`（FC15とFC16で+1ずつ）、`test_rejected_write_not_counted`、`test_override_not_counted`、生成物の `test_compose_input_timeout`（上の1行が、adapterにだけある）。失敗を見てから書き、`python -m pytest -q` が全部合格
-- [ ] **Step 6: 失敗する統合試験を書く。** 今の試験は「切」のまま残し、`VRIO_INPUT_TIMEOUT_MS=1000` で動かす2台目の機器を試験用composeに足す
+- [x] **Step 3:** `cmake -S adapter -B build-unit && cmake --build build-unit`。Expected: `vrio_link.h` がないため失敗
+- [x] **Step 4:** `vrio_link.c` を書き、`ctest --test-dir build-unit` が合格
+- [x] **Step 5: 失敗するPythonの試験を書く。** `test_modbus_write_counted`（FC15とFC16で+1ずつ）、`test_rejected_write_not_counted`、`test_override_not_counted`、生成物の `test_compose_input_timeout`（上の1行が、adapterにだけある）。失敗を見てから書き、`python -m pytest -q` が全部合格
+- [x] **Step 6: 失敗する統合試験を書く。** 今の試験は「切」のまま残し、`VRIO_INPUT_TIMEOUT_MS=1000` で動かす2台目の機器を試験用composeに足す
   - `test_refused_before_first_write`: Forward Open が 0x01 / 0x0113 で断られ、1回書くと開ける
   - `test_dropped_when_writes_stop`: 最後の書き込みから2秒以内に、`conn_state` がRunでなくなり、出力が全部OFF
   - `test_same_value_writes_keep_connection`: 全部0を100 msごとに3秒書く間、`forward_open_count` が変わらない
   - `test_service_stopped_drops_connection`: serviceだけ止めると、2秒以内にスキャナの受信が止まる
-- [ ] **Step 7:** パッチと `vrio_app.c` を書く。`HandleApplication()` で判定し、false に変わったときに1回 `CloseAllConnections()` を呼び、理由を1行出す。`scripts/itest.sh` が全部合格（既存の16件を含む）
-- [ ] **Step 8:** 書き方の説明を `README.md` と `docs/shm-layout.md` に足し、コミットして下書きPRを作る。ユーザーにマージをお願いする。以降は、マージ前の版をサブモジュールで指して進める
+- [x] **Step 7:** パッチと `vrio_app.c` を書く。`HandleApplication()` で判定し、false に変わったときに1回 `CloseAllConnections()` を呼び、理由を1行出す。`scripts/itest.sh` が全部合格（既存の16件を含む）
+- [x] **Step 8:** 書き方の説明を `README.md` と `docs/shm-layout.md` に足し、コミットして下書きPRを作る。ユーザーにマージをお願いする。以降は、マージ前の版をサブモジュールで指して進める
 
 ### Task 3: シーンと自作の部品（設計書 6、8）
 
