@@ -206,13 +206,13 @@ void line_run(line_t *l, const line_in_t *in, line_out_t *out, PLC_TIME dt);
 **Interfaces:**
 - Produces: `stack.py` の `Stack` は `up(*services: str) -> None`、`down() -> None`、`kill(service: str) -> None`、`start(service: str) -> None`、`plc_status() -> dict`（`softplc --status` のJSON）。fixture は `io_only`（仮想リモートI/Oだけ）と `full_stack`（代役PLCも）で、試験のファイルごとに作り直す
 
-- [ ] **Step 1:** `compose.yml` を書く。`include` で `machines/small-line/generated/docker-compose.yml` を取り込み、サービス `softplc` を足す。ビルド元は `parts/soft-program-app` の `docker/Dockerfile.softplc`、`additional_contexts` の `program` は `machines/small-line/plc`。設定2ファイルは読み取り専用で `/etc/softplc/` に置く。IPは `192.168.250.10`、`restart: unless-stopped`、`cap_drop: [ALL]`
-- [ ] **Step 2:** `docker compose config -q` → 0
-- [ ] **Step 3: 失敗するテストを書く。** `test_plc_comes_online`: 起動から30秒以内に `plc_status()["devices"] == {"online": 1, "total": 1}`
-- [ ] **Step 4:** `run.sh` を書く。サブモジュールの確認、イメージのビルド、`VRIO_NETWORK=vc_test_net` の bridge（サブネット192.168.250.0/24、ゲートウェイ .254）の作成、pytest、後片付けの順。失敗したらログを200行出す。後片付けで消すのは、自分で作ったものだけ
-- [ ] **Step 5:** `bash tests/acceptance/run.sh -k startup` → 合格。このクラウド環境でイメージを作れなければ、GitHub Actions で動かし、どこで動かしたかをPRに書く
-- [ ] **Step 6:** `FULL` に `run.sh` を足す
-- [ ] **Step 7:** コミット `仮想リモートI/Oと代役PLCをまとめて起動するcomposeを追加`
+- [x] **Step 1:** `compose.yml` を書く。`include` で `machines/small-line/generated/docker-compose.yml` を取り込み、サービス `softplc` を足す。ビルド元は `parts/soft-program-app` の `docker/Dockerfile.softplc`、`additional_contexts` の `program` は `machines/small-line/plc`。設定2ファイルは読み取り専用で `/etc/softplc/` に置く。IPは `192.168.250.10`、`restart: unless-stopped`、`cap_drop: [ALL]`
+- [x] **Step 2:** `docker compose config -q` → 0
+- [x] **Step 3: 失敗するテストを書く。** `test_plc_comes_online`: 起動から30秒以内に `plc_status()["devices"] == {"online": 1, "total": 1}`
+- [x] **Step 4:** `run.sh` を書く。サブモジュールの確認、イメージのビルド、`VRIO_NETWORK=vc_test_net` の bridge（サブネット192.168.250.0/24、ゲートウェイ .254）の作成、pytest、後片付けの順。失敗したらログを200行出す。後片付けで消すのは、自分で作ったものだけ
+- [x] **Step 5:** `bash tests/acceptance/run.sh -k startup` → 合格。このクラウド環境でイメージを作れなければ、GitHub Actions で動かし、どこで動かしたかをPRに書く
+- [x] **Step 6:** `FULL` に `run.sh` を足す
+- [x] **Step 7:** コミット `仮想リモートI/Oと代役PLCをまとめて起動するcomposeを追加`
 
 ### Task 8: 受け入れ試験 AT-01〜03
 
@@ -222,7 +222,7 @@ void line_run(line_t *l, const line_in_t *in, line_out_t *out, PLC_TIME dt);
 - Consumes: Task 7 の `Stack`、`vrio_scanner.scanner.Scanner`（`forward_open()`、`set_output()`、`set_run()`、`wait_input()`）
 - Produces: `OipClient(host, port=502)` は `read_outputs() -> list[int]`（FC4、4個）、`write_inputs(regs: list[int]) -> None`（FC16、5個）。どちらもタイムアウト0.5秒
 
-- [ ] **Step 1: 試験を書く**
+- [x] **Step 1: 試験を書く**
 
 | 試験 | 合格の条件 |
 |---|---|
@@ -233,8 +233,8 @@ void line_run(line_t *l, const line_in_t *in, line_out_t *out, PLC_TIME dt);
 | `test_at03_idle_clears_outputs` | 出力を全点ON、Idleを送る → 1秒以内にFC4が全部0。Runに戻すと全点ON |
 | `test_at03_plc_killed` | 模擬の入力でコンベアを動かし、代役PLCを強制終了 → 1秒以内にFC4が全部0。起動し直すと30秒以内に `online == 1` |
 
-- [ ] **Step 2:** `bash tests/acceptance/run.sh` → 全件合格。失敗したら原因を直す（合格の条件は緩めない）
-- [ ] **Step 3:** コミット `受け入れ試験 AT-01〜03 を追加`
+- [x] **Step 2:** `bash tests/acceptance/run.sh` → 全件合格。失敗したら原因を直す（合格の条件は緩めない）
+- [x] **Step 3:** コミット `受け入れ試験 AT-01〜03 を追加`
 
 ### Task 9: 模擬設備で20サイクル
 
@@ -246,17 +246,17 @@ void line_run(line_t *l, const line_in_t *in, line_out_t *out, PLC_TIME dt);
 
 模擬設備の動き: ワークは1個ずつ置く。コンベア運転中だけ進む。置いた位置から0.6秒で在荷が消え、1.2秒でストッパ位置に着く。ストッパがONなら止まり、OFFなら0.6秒で抜けて `completed` が1増える。シリンダは片道0.6秒。
 
-- [ ] **Step 1: 失敗する単体テストを書く**（`QUICK` で動く）: ストッパONなら進み続けても通り抜けない。コンベアOFFなら進まない。シリンダの移動中は上限も下限もOFF
-- [ ] **Step 2:** 実装して合格させる
-- [ ] **Step 3: 受け入れ試験を書く**
+- [x] **Step 1: 失敗する単体テストを書く**（`QUICK` で動く）: ストッパONなら進み続けても通り抜けない。コンベアOFFなら進まない。シリンダの移動中は上限も下限もOFF
+- [x] **Step 2:** 実装して合格させる
+- [x] **Step 3: 受け入れ試験を書く**
   - `test_20_cycles`: 180秒以内に `completed == 20`。1サイクルごとの `events` が20回とも `["S_WORK_PRESENT+", "S_WORK_PRESENT-", "S_WORK_STOPPER+", "S_CYL_UP-", "S_CYL_DOWN+", "S_CYL_DOWN-", "S_CYL_UP+", "S_WORK_STOPPER-"]`
   - `test_stuck_sensor_stops_line`: 運転中にパネルのAPIで `S_CYL_DOWN` をOFFに強制 → 下降から3秒の制限のあと、1秒以内に出力が全部0。強制を外しただけでは0のまま。ドアを開けて閉めると、次のサイクルが終わる
-- [ ] **Step 4:** `bash tests/acceptance/run.sh` → 全件合格
-- [ ] **Step 5:** コミット `模擬設備で20サイクルの連続運転を試す`
+- [x] **Step 4:** `bash tests/acceptance/run.sh` → 全件合格
+- [x] **Step 5:** コミット `模擬設備で20サイクルの連続運転を試す`
 
 ### Task 10: 仕上げ
 
-- [ ] **Step 1:** README を書き直す: 起動、停止、受け入れ試験、macvlan での使い方（部品の `docs/switching.md` への案内）、異常からの復帰。「まだ起動できない」を消す
+- [x] **Step 1:** README を書き直す: 起動、停止、受け入れ試験、macvlan での使い方（部品の `docs/switching.md` への案内）、異常からの復帰。「まだ起動できない」を消す
 - [ ] **Step 2:** `/code-review` と `/quality-review` の指摘を直す
 - [ ] **Step 3:** 部品のPR2件をユーザーがマージしたら、サブモジュールの版をマージ後のコミットに上げ、`python3 scripts/check.py` を通す
 - [ ] **Step 4:** `VC_AT01_SECONDS=3600 bash tests/acceptance/run.sh -k at01` → `connection_losses` の増加が0（品質の目標「信頼性」）。日時、場所、結果を `docs/test-records/at01.md` に書く。台帳のR1を結果に合わせて直すことを提案する
