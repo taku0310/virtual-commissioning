@@ -10,6 +10,9 @@ services:
     security_opt: ["no-new-privileges:true"]
     environment:
       OIP_MODE: "${OIP_MODE:-scene}"
+      OIP_PROJECT: /project
+    volumes:
+      - ./machines/small-line/oip:/project:ro
     networks:
       vrio_net:
         ipv4_address: 192.168.250.20

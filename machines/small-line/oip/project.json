@@ -1,0 +1,9 @@
+{
+  "version": 9,
+  "name": "小型設備",
+  "scene": "scene.json",
+  "packages": [
+    "parts/vc.cylinder",
+    "parts/vc.feeder"
+  ]
+}

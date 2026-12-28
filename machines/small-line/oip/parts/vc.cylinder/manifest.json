@@ -1,0 +1,157 @@
+{
+  "id": "vc.cylinder",
+  "name": "シリンダ",
+  "category": "Devices",
+  "description": "上下に動くシリンダ。原点はコンベアの面で、下限でもワークに触れない。",
+  "geometry": {
+    "kind": "rig",
+    "bounds": {
+      "length": 0.2,
+      "width": 1.0,
+      "top": 1.0
+    },
+    "links": [
+      {
+        "name": "postBack",
+        "shape": {
+          "kind": "box",
+          "size": [
+            0.06,
+            1.6,
+            0.06
+          ]
+        },
+        "offset": [
+          0,
+          0,
+          -0.45
+        ],
+        "color": [
+          0.35,
+          0.38,
+          0.42
+        ],
+        "collision": "none"
+      },
+      {
+        "name": "postFront",
+        "shape": {
+          "kind": "box",
+          "size": [
+            0.06,
+            1.6,
+            0.06
+          ]
+        },
+        "offset": [
+          0,
+          0,
+          0.45
+        ],
+        "color": [
+          0.35,
+          0.38,
+          0.42
+        ],
+        "collision": "none"
+      },
+      {
+        "name": "beam",
+        "shape": {
+          "kind": "box",
+          "size": [
+            0.08,
+            0.08,
+            0.96
+          ]
+        },
+        "offset": [
+          0,
+          0.84,
+          0
+        ],
+        "color": [
+          0.35,
+          0.38,
+          0.42
+        ],
+        "collision": "none"
+      },
+      {
+        "name": "barrel",
+        "shape": {
+          "kind": "cylinder",
+          "radius": 0.05,
+          "height": 0.3
+        },
+        "offset": [
+          0,
+          0.75,
+          0
+        ],
+        "color": [
+          0.75,
+          0.77,
+          0.8
+        ],
+        "collision": "none"
+      },
+      {
+        "name": "rod",
+        "shape": {
+          "kind": "cylinder",
+          "radius": 0.015,
+          "height": 0.3
+        },
+        "offset": [
+          0,
+          0.65,
+          0
+        ],
+        "color": [
+          0.9,
+          0.9,
+          0.92
+        ],
+        "collision": "none"
+      },
+      {
+        "name": "head",
+        "parent": "rod",
+        "shape": {
+          "kind": "box",
+          "size": [
+            0.16,
+            0.03,
+            0.16
+          ]
+        },
+        "offset": [
+          0,
+          -0.16,
+          0
+        ],
+        "color": [
+          0.95,
+          0.6,
+          0.05
+        ],
+        "collision": "none"
+      }
+    ],
+    "joints": [
+      {
+        "name": "stroke",
+        "link": "rod",
+        "type": "prismatic",
+        "axis": [
+          0,
+          -1,
+          0
+        ],
+        "min": 0,
+        "max": 0.2
+      }
+    ]
+  }
+}

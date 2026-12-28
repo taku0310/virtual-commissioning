@@ -122,23 +122,23 @@
 - Modify: `tools/oip-headless/server.mjs`
 
 **Interfaces:**
-- Produces: `sim.mjs` `openSim(projectDir) -> Promise<Sim>`。`Sim`: `tags: {name, type}[]`、`step(commands)`、`sensors(): Record<string, boolean>`、`useDoor()`、`doorClosed(): boolean`、`counts(): {spawned, removed}`、`events: {step, name, value}[]`（センサーの変化と `spawned`、`removed`）、`dispose()`
+- Produces: `sim.mjs` `openSim(projectDir) -> Promise<Sim>`。`Sim`: `tags: {name, type}[]`、`step(commands)`、`sensors(): Record<string, boolean>`、`setDoor(closed: boolean)`、`doorClosed(): boolean`、`counts(): {spawned, removed}`、`events: {step, name, value}[]`（センサーの変化と `spawned`、`removed`）、`dispose()`
 - Produces: `scene` のときのHTTP。`GET /state` に `sensors`、`spawned`、`removed`、`door_closed` を足す。`GET /events?from=N`。`POST /door` 本文 `{"closed": bool}`
 - Produces: 部品のID: `conveyor`、`eye-present`、`eye-stopper`、`stopper`、`cylinder`、`door`、`lamp`、`feeder`、`exit`。自作の部品は `vc.cylinder`、`vc.feeder`。緑ランプは標準の push-button のランプ（`lampTag`、点灯元はPLC）を使う。標準の stack-light は整数を受けるため使わない
 
-- [ ] **Step 1: 失敗する試験を書く**（通信なし。指令は試験が直接与え、60コマを1秒と数える）
+- [x] **Step 1: 失敗する試験を書く**（通信なし。指令は試験が直接与え、60コマを1秒と数える）
   - 指令が全部OFFで1秒 → ワークが1個だけあり、`%IX0.0`、`%IX0.2`、`%IX1.0` がON、`%IX0.1`、`%IX0.3` がOFF。さらに30秒置いても `spawned` は1
   - `%QX0.0` と `%QX0.2` をON → 在荷がOFFになり、ストッパ位置がON。60秒置いても `removed` は0
   - `%QX0.1` をON → 上限がOFF、0.9〜1.1秒で下限がON。OFFで、同じ時間で上限に戻る。下げても、ワークの位置は1 mm以上動かない
   - `%QX0.2` をOFF、`%QX0.0` をON → ストッパ位置がOFFになってから0.5秒以内に `removed` が1
   - コンベアを止める → `spawned` が2。在荷がONのまま0.5秒以上続く
-  - `useDoor()` → `%IX1.0` がOFF、もう一度でON
-- [ ] **Step 2:** `node --test tools/oip-headless/test/scene.test.mjs`。Expected: `sim.mjs` がないため失敗
-- [ ] **Step 3:** `sim.mjs` を書く。`scripts/lib/projectLibrary.mjs` の `loadProject` でプロジェクトを読み、`SimWorld` を60 Hzで作る。ドアの操作は `world.usePart('door')`
-- [ ] **Step 4:** 部品とシーンを書く。シリンダは `positionDrive`（`commandTagParam`、`travelTimeParam`、`atMinTagParam`、`atMaxTagParam`）、投入は `spawner` の `runFrom` と `zoneSensor`。同じ試験が全部合格
-- [ ] **Step 5:** `cd parts/oip && npm run validate-project -- ../../machines/small-line/oip --strict` が終了コード0（読み込みのときに直された箇所がない）
-- [ ] **Step 6:** `server.mjs` に scene を足す。`parts/oip` の道具で画面の画像を1枚作り、配置を目で確かめる。作れなければ、その旨を記録して Task 6 で確かめる
-- [ ] **Step 7:** コミット「小型設備のOIPシーンと自作の部品」
+  - `setDoor(false)` → `%IX1.0` がOFF、`setDoor(true)` でON。同じ指示を2回出しても動かない
+- [x] **Step 2:** `node --test tools/oip-headless/test/scene.test.mjs`。Expected: `sim.mjs` がないため失敗
+- [x] **Step 3:** `sim.mjs` を書く。`scripts/lib/projectLibrary.mjs` の `loadProject` でプロジェクトを読み、`SimWorld` を60 Hzで作る。ドアは `world.usePart('door')`
+- [x] **Step 4:** 部品とシーンを書く。シリンダは `positionDrive`（`commandTagParam`、`travelTimeParam`、`atMinTagParam`、`atMaxTagParam`）、投入は `spawner` の `runFrom` と `zoneSensor`。同じ試験が全部合格
+- [x] **Step 5:** `cd parts/oip && npm run validate-project -- ../../machines/small-line/oip --strict` が終了コード0（読み込みのときに直された箇所がない）
+- [x] **Step 6:** `server.mjs` に scene を足す。`parts/oip` の道具で画面の画像を1枚作り、配置を目で確かめる。作れなければ、その旨を記録して Task 6 で確かめる
+- [x] **Step 7:** コミット「小型設備のOIPシーンと自作の部品」
 
 ### Task 4: 番地の検査と、設備の既定値（設計書 6.1、7、11 保守性）
 

@@ -1,0 +1,58 @@
+{
+  "id": "vc.feeder",
+  "name": "ワーク投入",
+  "category": "Products",
+  "description": "コンベアが止まっていて、設備の中にワークがないとき、ワークを1個置く。原点はコンベアの面。",
+  "geometry": {
+    "kind": "rig",
+    "bounds": {
+      "length": 0.36,
+      "width": 0.36,
+      "top": 0.24
+    },
+    "links": [
+      {
+        "name": "line",
+        "shape": {
+          "kind": "frame"
+        },
+        "offset": [
+          1.0,
+          0.3,
+          0
+        ],
+        "zone": {
+          "size": [
+            3.4,
+            1.0,
+            1.0
+          ]
+        }
+      },
+      {
+        "name": "mark",
+        "shape": {
+          "kind": "box",
+          "size": [
+            0.34,
+            0.004,
+            0.34
+          ]
+        },
+        "offset": [
+          0,
+          0.006,
+          0
+        ],
+        "color": [
+          0.1,
+          0.5,
+          0.9
+        ],
+        "collision": "none",
+        "opacity": 0.35
+      }
+    ],
+    "joints": []
+  }
+}
