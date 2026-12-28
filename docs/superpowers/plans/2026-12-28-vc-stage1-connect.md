@@ -260,4 +260,4 @@ void line_run(line_t *l, const line_in_t *in, line_out_t *out, PLC_TIME dt);
 - [x] **Step 2:** `/code-review` と `/quality-review` の指摘を直す
 - [x] **Step 3:** 部品のPR2件をユーザーがマージしたら、サブモジュールの版をマージ後のコミットに上げ、`python3 scripts/check.py` を通す
 - [x] **Step 4:** `VC_AT01_SECONDS=3600 bash tests/acceptance/run.sh -k at01` → `connection_losses` の増加が0（品質の目標「信頼性」）。日時、場所、結果を `docs/test-records/at01.md` に書く。台帳のR1を結果に合わせて直すことを提案する
-- [ ] **Step 5:** PR #1 の説明を実際の内容に直し、CIが通ったことを確かめる
+- [x] **Step 5:** PR #1 の説明を実際の内容に直し、CIが通ったことを確かめる
