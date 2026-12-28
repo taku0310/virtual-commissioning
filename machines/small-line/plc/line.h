@@ -11,6 +11,7 @@
 
 #include "softplc/plc_types.h"
 
+/* 工程は、この並びの順に進む。 */
 typedef enum {
     LINE_WAIT,   /* 待機 */
     LINE_CONVEY, /* 搬送 */

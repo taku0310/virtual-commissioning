@@ -29,41 +29,51 @@ static bool stop_cause(const line_in_t *in) {
 }
 
 /* 異常からは、原因がなくなり、かつ接続中に安全ドアが開いてから閉じたときだけ戻る。
- * 切れている間の入力は0になるので、その間の「ドア開」は数えない。 */
+ * 切れている間の入力は信用できないので、通信が切れたら開け閉めを最初からやり直してもらう。 */
 static void run_fault(line_t *l, const line_in_t *in) {
-    if (in->online && !in->door_closed) {
+    if (!in->online) {
+        l->door_opened = false;
+    } else if (!in->door_closed) {
         l->door_opened = true;
-    } else if (in->online && l->door_opened) {
+    } else if (l->door_opened) {
         if (stop_cause(in)) l->door_opened = false; /* 原因が残っている。もう一度開け閉めが要る */
         else                enter(l, LINE_WAIT);
     }
 }
 
+/* 待機の次の工程。ワークがストッパ位置に残っていれば、搬送を飛ばす。 */
+static line_step_t after_wait(const line_in_t *in) {
+    if (!in->cyl_up)         return LINE_WAIT;
+    if (in->work_at_stopper) return LINE_LOWER;
+    return in->work_present ? LINE_CONVEY : LINE_WAIT;
+}
+
+/* 待機以外の工程が終わったか。 */
+static bool step_done(const line_t *l, const line_in_t *in) {
+    switch (l->step) {
+    case LINE_CONVEY: return in->work_at_stopper && in->cyl_up;
+    case LINE_LOWER:  return in->cyl_down;
+    case LINE_HOLD:   return l->in_step >= HOLD_TIME;
+    case LINE_RAISE:  return in->cyl_up;
+    case LINE_EJECT:  return l->clear_for >= CLEAR_TIME;
+    default:          return false;
+    }
+}
+
+static line_step_t next_step(const line_t *l, const line_in_t *in) {
+    if (l->step == LINE_WAIT) return after_wait(in);
+    if (!step_done(l, in))    return l->step;
+    return l->step == LINE_EJECT ? LINE_WAIT : (line_step_t)(l->step + 1);
+}
+
 static void run_steps(line_t *l, const line_in_t *in, PLC_TIME dt) {
     l->in_step += dt;
-    switch (l->step) {
-    case LINE_WAIT:
-        if (in->work_at_stopper && in->cyl_up) enter(l, LINE_LOWER);
-        else if (in->work_present && in->cyl_up) enter(l, LINE_CONVEY);
-        break;
-    case LINE_CONVEY:
-        if (in->work_at_stopper && in->cyl_up) enter(l, LINE_LOWER);
-        break;
-    case LINE_LOWER:
-        if (in->cyl_down) enter(l, LINE_HOLD);
-        break;
-    case LINE_HOLD:
-        if (l->in_step >= HOLD_TIME) enter(l, LINE_RAISE);
-        break;
-    case LINE_RAISE:
-        if (in->cyl_up) enter(l, LINE_EJECT);
-        break;
-    case LINE_EJECT:
-        l->clear_for = in->work_at_stopper ? 0 : l->clear_for + dt;
-        if (l->clear_for >= CLEAR_TIME) enter(l, LINE_WAIT);
-        break;
-    case LINE_FAULT:
-        break;
+    l->clear_for = in->work_at_stopper ? 0 : l->clear_for + dt; /* 使うのは排出だけ */
+
+    const line_step_t next = next_step(l, in);
+    if (next != l->step) {
+        enter(l, next);
+        return;
     }
     const PLC_TIME limit = step_limit(l->step);
     if (limit && l->in_step >= limit) enter(l, LINE_FAULT);

@@ -159,6 +159,26 @@ static void test_restart_with_work_at_stopper(void) {
     scan(); CHECK_EQ_INT(g_l.step, LINE_LOWER); CHECK_OUT(0, 1, 1, 1);
 }
 
+/* ドアを開けたあとに通信が切れたら、それまでの「開いた」は数えない。
+ * 切れている間に閉めても、通信が戻っただけでは動き出さない。 */
+static void test_comm_loss_during_door_cycle(void) {
+    to_convey();
+    g_in.door_closed = false; scan(); CHECK_FAULT();
+    g_in.online = false;      scan_ms(200);
+    g_in.door_closed = true;  scan_ms(200);
+    g_in.online = true;       scan_ms(5000); CHECK_FAULT();
+    close_after_open();       CHECK_EQ_INT(g_l.step, LINE_WAIT);
+}
+
+/* 一度復帰したあとの異常でも、もう一度ドアの開け閉めが要る。 */
+static void test_second_fault_needs_its_own_door_cycle(void) {
+    to_convey();
+    g_in.online = false; scan();
+    g_in.online = true;  close_after_open(); CHECK_EQ_INT(g_l.step, LINE_WAIT);
+    g_in.online = false; scan(); CHECK_FAULT();
+    g_in.online = true;  scan_ms(5000); CHECK_FAULT();
+}
+
 /* 前の工程で使った時間が、次の工程や復帰のあとに残らない。 */
 static void test_timers_restart_after_reset(void) {
     to_convey(); scan_ms(9000);
@@ -182,6 +202,8 @@ int main(void) {
     test_door_open_fault_resets_on_close();
     test_reset_refused_while_cause_remains();
     test_restart_with_work_at_stopper();
+    test_comm_loss_during_door_cycle();
+    test_second_fault_needs_its_own_door_cycle();
     test_timers_restart_after_reset();
     TEST_REPORT("test_line");
 }
