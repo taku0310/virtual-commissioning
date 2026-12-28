@@ -11,6 +11,13 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 OIP=vc-mac-oip
+if [ "$(uname)" = Darwin ]; then
+  # Docker Desktop の --network host は、設定しないとMac自身のネットワークにならない。
+  OIP_NETWORK=(-p 127.0.0.1:8090:8090 -e OIP_TARGET=host.docker.internal:1502)
+else
+  # Linuxでは、127.0.0.1 に開けた口は、コンテナの普通のネットワークから届かない。
+  OIP_NETWORK=(--network host -e OIP_TARGET=127.0.0.1:1502)
+fi
 compose() { docker compose --env-file mac.env -p vc-mac-test "$@"; }
 
 if [ "${VC_SKIP_BUILD:-}" != 1 ]; then
@@ -31,8 +38,8 @@ cleanup() {
 trap cleanup EXIT
 
 compose up -d --no-build
-docker run -d --name "$OIP" --network host \
-  -e OIP_MODE=scene -e OIP_PROJECT=/app/machines/small-line/oip -e OIP_TARGET=127.0.0.1:1502 \
+docker run -d --name "$OIP" "${OIP_NETWORK[@]}" \
+  -e OIP_MODE=scene -e OIP_PROJECT=/app/machines/small-line/oip \
   -v "$ROOT/machines/small-line/oip:/app/machines/small-line/oip:ro" vc-oip-headless:latest >/dev/null
 
 python3 - <<'PY'

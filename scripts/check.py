@@ -58,6 +58,11 @@ FULL: list[list[str]] = [
     ["bash", "tests/acceptance/mac.sh"],
 ]
 
+# Commands that need Linux: the soft PLC uses clock_nanosleep, and run.sh reaches the containers by
+# their own addresses, which Docker Desktop does not route. CI runs all of them, also on arm64.
+LINUX_ONLY_PROGRAMS = ("cmake", "ctest")
+LINUX_ONLY = [["bash", "tests/acceptance/run.sh"]]
+
 EMPTY_MESSAGE = (
     "scripts/check.py の {slot} が空です。このプロジェクトのコマンド（{what}）を登録してください。"
     "README の「複製後にやること」を参照。"
@@ -103,11 +108,22 @@ def plan(argv: list[str], root: Path, base: list[list[str]], quick: list[list[st
     return base + quick + ([] if quick_only else full), None
 
 
+def for_platform(commands: list[list[str]], platform: str) -> tuple[list[list[str]], list[list[str]]]:
+    """(commands to run, commands skipped because they need Linux)"""
+    if platform != "darwin":
+        return commands, []
+    skipped = [c for c in commands if c[0] in LINUX_ONLY_PROGRAMS or c in LINUX_ONLY]
+    return [c for c in commands if c not in skipped], skipped
+
+
 def main(argv: list[str]) -> int:
     commands, error = plan(argv, REPO_ROOT, BASE, QUICK, FULL)
     if error:
         print(error, flush=True)
         return 1
+    commands, skipped = for_platform(commands, sys.platform)
+    for cmd in skipped:
+        print(f"SKIPPED（Linuxが要る。CIで確かめる）: {' '.join(cmd)}", flush=True)
     env = {**os.environ, "AI_BASE_IN_CHECK": "1"}
     for cmd in commands:
         print(f"$ {' '.join(cmd)}", flush=True)

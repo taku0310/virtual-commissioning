@@ -42,7 +42,9 @@ jobs:
       - name: arm64であることと、署名が壊れていないことを確かめる
         run: |
           file "$APP/Contents/MacOS/oip-native" | grep arm64
-          codesign --verify --verbose "$APP"
+          # アプリ全体には署名がない（公式も同じ）。実行ファイルだけを取り出して調べる。
+          cp "$APP/Contents/MacOS/oip-native" "$RUNNER_TEMP/"
+          codesign --verify --verbose "$RUNNER_TEMP/oip-native"
 
       # Macのアプリは中にリンクと実行権限を持つので、ditto でまとめる。
       - name: まとめる
