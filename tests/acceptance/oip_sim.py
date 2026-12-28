@@ -35,6 +35,13 @@ class OipSim:
     def commands_on(self) -> list[str]:
         return [name for name, on in self.state()["commands"].items() if on]
 
+    def events(self, start: int = 0) -> list[dict]:
+        """起きた順の、信号の変化と、投入（spawned）と排出（removed）。"""
+        return self._call("GET", f"/events?from={start}")["events"]
+
+    def set_door(self, closed: bool) -> None:
+        self._call("POST", "/door", {"closed": closed})
+
     def set_inputs(self, *addresses: str) -> None:
         """挙げた番地をON、残りの入力を全部OFFにする。"""
         self._call("POST", "/inputs", dict.fromkeys(addresses, True))

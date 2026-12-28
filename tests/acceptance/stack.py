@@ -53,8 +53,8 @@ def _adapter_alive() -> bool:
 
 
 class Stack:
-    def __init__(self, oip_mode: str = "scene"):
-        self._env = {**os.environ, "OIP_MODE": oip_mode}
+    def __init__(self, input_timeout_ms: int, oip_mode: str = "scene"):
+        self._env = {**os.environ, "VRIO_INPUT_TIMEOUT_MS": str(input_timeout_ms), "OIP_MODE": oip_mode}
 
     def _compose(self, *args: str, timeout: float = 60) -> subprocess.CompletedProcess:
         return subprocess.run(["docker", "compose", "--profile", "oip", *args], cwd=ROOT, env=self._env,
@@ -65,9 +65,10 @@ class Stack:
         assert r.returncode == 0, f"docker compose {' '.join(args)}: {r.stderr}"
 
     def up(self, *services: str) -> None:
-        """挙げたサービスを起動し、仮想リモートI/Oが応答するまで待つ。"""
+        """挙げたサービスを起動する。仮想リモートI/Oがあれば、応答するまで待つ。"""
         self._run("up", "-d", "--no-build", *services)
-        wait_until(_adapter_alive, 30, "仮想リモートI/Oの起動", 0.2)
+        if set(services) & set(IO_SERVICES):
+            wait_until(_adapter_alive, 30, "仮想リモートI/Oの起動", 0.2)
 
     def down(self) -> None:
         self._run("down", "-v", "--remove-orphans", "-t", "2")

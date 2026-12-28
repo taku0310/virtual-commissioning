@@ -23,6 +23,10 @@ if [ "${VC_SKIP_BUILD:-}" != 1 ]; then
   docker compose --profile oip build
 fi
 
+# シーンと、画面なしのOIPの試験。仮想リモートI/Oは使わない。
+docker run --rm --network none -v "$ROOT/machines/small-line/oip:/app/machines/small-line/oip:ro" \
+  vc-oip-headless:latest node --test 'tools/oip-headless/test/*.test.mjs'
+
 created_network=
 cleanup() {
   local rc=$?

@@ -5,6 +5,7 @@ name: virtual-commissioning
 
 include:
   - path: machines/small-line/generated/docker-compose.yml
+    env_file: machines/small-line/vrio.env
 
 services:
   softplc:

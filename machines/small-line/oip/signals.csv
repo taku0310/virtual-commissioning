@@ -1,0 +1,11 @@
+signal,part,param
+S_WORK_PRESENT,eye-present,tag
+S_WORK_STOPPER,eye-stopper,tag
+S_CYL_UP,cylinder,upTag
+S_CYL_DOWN,cylinder,downTag
+S_DOOR_CLOSED,door,tag
+Y_CONV_RUN,conveyor,runTag
+Y_CONV_RUN,feeder,runTag
+Y_CYL_DOWN,cylinder,commandTag
+Y_STOPPER,stopper,tag
+Y_LAMP_GREEN,lamp,lampTag

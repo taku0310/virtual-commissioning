@@ -151,16 +151,16 @@
 - Produces: `signals.csv` の列は `signal,part,param`。`check_scene.py MACHINE` の終了コードは、0が一致、1が食い違い、2が読めない
 - Produces: `Stack(input_timeout_ms: int)`。fixture `io_only` と `full_stack` は0、新しい `oip_stack` は1000で、画面なしのOIPも起動する
 
-- [ ] **Step 1: 失敗する試験を書く**（設備フォルダの写しを壊して確かめる）
+- [x] **Step 1: 失敗する試験を書く**（設備フォルダの写しを壊して確かめる）
   - `test_repository_matches`: 今の設備は終了コード0
   - `test_changed_address_is_reported`: 表の `S_WORK_STOPPER` を `%IX0.5` に変える → 1。出力に `S_WORK_STOPPER`、`%IX0.5`、`%IX0.1`
   - `test_missing_signal`: `signals.csv` から `Y_LAMP_GREEN` を消す → 1。固定の `S_ESTOP_OK` は、なくても報告しない
   - `test_unlisted_address`: シーンに `%QX3.0` を足す → 1
   - `test_default_input_timeout`: `docker compose config` のadapterの値が `"1000"`。環境変数で0を渡すと `"0"`
-- [ ] **Step 2:** `python3 -m pytest -q tests/machine`。Expected: 新しい試験だけ失敗
-- [ ] **Step 3:** 道具を書き、`compose.yml` の `include` に `env_file: machines/small-line/vrio.env`（`VRIO_INPUT_TIMEOUT_MS=1000`）を足す。`.env.example` に、パネルだけで使うときは0にすると書く。全部合格
-- [ ] **Step 4:** `check_scene.py` を `QUICK` に、`node --test`（コンテナの中）を受け入れ試験の前に `FULL` へ登録する。`python3 scripts/check.py --quick` が60秒未満で終了コード0
-- [ ] **Step 5:** 1段目の受け入れ試験9件が、設定を0にして合格。コミット「シーンの番地の検査と、入力の監視時間」
+- [x] **Step 2:** `python3 -m pytest -q tests/machine`。Expected: 新しい試験だけ失敗
+- [x] **Step 3:** 道具を書き、`compose.yml` の `include` に `env_file: machines/small-line/vrio.env`（`VRIO_INPUT_TIMEOUT_MS=1000`）を足す。`.env.example` に、パネルだけで使うときは0にすると書く。全部合格
+- [x] **Step 4:** `check_scene.py` を `QUICK` に、`node --test`（コンテナの中）を受け入れ試験の前に `FULL` へ登録する。`python3 scripts/check.py --quick` が60秒未満で終了コード0
+- [x] **Step 5:** 1段目の受け入れ試験9件が、設定を0にして合格。コミット「シーンの番地の検査と、入力の監視時間」
 
 ### Task 5: 連続運転と、止まったときの試験（設計書 10、11）
 
