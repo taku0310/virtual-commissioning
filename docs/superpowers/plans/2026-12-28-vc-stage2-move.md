@@ -188,7 +188,7 @@
 - Create: `.github/workflows/oip-installer.yml`、`docs/oip-desktop.md`、`docs/test-records/at04-desktop.md`
 
 - [x] **Step 1:** `oip-installer.yml` を書く。`windows-latest`、Node 24、`parts/oip` で `npm ci`、`npm run native:build`、`npm --prefix apps/native/packaging ci --ignore-scripts`、`node scripts/native-installer.mjs --version 2099.1.1`（公式版への自動更新を防ぐ番号）。手動の起動と、このファイルか `parts/oip` の変更で動く。権限は `contents: read` だけ、秘密の値は使わない。成果物は90日残す
-- [ ] **Step 2:** 実行が成功し、`Open-Industry-Project-Setup-2099.1.1.exe` が成果物にある。続けて2回、原因の違う失敗をしたら、Windows PCでビルドする手順に切り替える
+- [ ] **Step 2（変更 2026-12-28: ユーザーのPCがM1 Macのため、Mac用アプリに替えた）:** `oip-desktop-app.yml` の実行が成功し、`oip-macos-arm64` の成果物ができる
 - [x] **Step 3:** 手順書を書く。入手、Windowsの警告、プロジェクトの開き方、接続先（OIPがPLCに読みに行く方式、192.168.250.1、502、先頭の番地は入出力とも0。この設定はプロジェクトに保存されない）、9章の確認項目、一時停止を使わないこと、止まったときの直し方
 - [x] **Step 4:** 記録の用紙に、確認項目と記入欄を書く。結果は空欄で「未実施」とする。コミット
 - [ ] **Step 5（ユーザー）:** Windows PCで確認し、結果を伝える。それを記録に書く

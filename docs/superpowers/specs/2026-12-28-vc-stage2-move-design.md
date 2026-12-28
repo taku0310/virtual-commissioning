@@ -54,7 +54,7 @@ virtual-commissioning/
 
 ```
 [代役PLC] ──EtherNet/IP──▶ [仮想リモートI/O 192.168.250.1:502] ◀──Modbus TCP── [OIP]
-                                                              CI: 画面なし / 手元: Windows PCのデスクトップ版
+                                                              CI: 画面なし / 手元: Macのデスクトップ版
 ```
 
 - 部品の改造は `softplc-io-sim` だけに入れる（7章）。`soft-program-app` は変えない。
@@ -112,6 +112,7 @@ virtual-commissioning/
 
 ## 9. デスクトップ版
 
+- **変更（2026-12-28）:** ユーザーのPCがM1 Macなので、Windows用インストーラーでなく、Mac用アプリ（arm64）を作る。以下の「Windows」は、Macに読み替える。
 - 公式の配布版は、固定する版より古い。`parts/oip` からWindows用のインストーラーを作る。
 - 作る方法は、手動で起動するGitHub Actionsを第一とし、できたファイルをダウンロードして使う（提案）。Windows PCに開発ツールを入れなくて済むためである。うまくいかなければ、Windows PCでビルドする手順を書く。
 - インストーラーには署名がないので、Windowsの警告が出る見込みである。手順書に書く。

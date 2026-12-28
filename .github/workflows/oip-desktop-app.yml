@@ -1,0 +1,58 @@
+name: oip-desktop-app
+
+# デスクトップ版OIPの、Appleシリコン（M1以降）のMac用アプリを parts/oip から作る。使い方は docs/oip-desktop.md。
+# 手動の起動は、このファイルが main に入るまで使えない。そのため、このファイルか parts/oip の変更でも動かす。
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/oip-desktop-app.yml
+      - parts/oip
+
+permissions:
+  contents: read
+
+env:
+  APP: apps/native/target/desktop/Open Industry Project.app
+  ZIP: apps/native/target/packages/oip-macos-arm64.zip
+
+jobs:
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: parts/oip
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: 依存する部品を入れる
+        run: npm ci --no-audit --no-fund
+
+      - name: デスクトップ版を作る
+        run: npm run native:build
+
+      - name: arm64であることと、署名が壊れていないことを確かめる
+        run: |
+          file "$APP/Contents/MacOS/oip-native" | grep arm64
+          codesign --verify --verbose "$APP"
+
+      # Macのアプリは中にリンクと実行権限を持つので、ditto でまとめる。
+      - name: まとめる
+        run: |
+          mkdir -p "$(dirname "$ZIP")"
+          ditto -c -k --sequesterRsrc --keepParent "$APP" "$ZIP"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oip-macos-arm64
+          path: parts/oip/${{ env.ZIP }}
+          if-no-files-found: error
+          retention-days: 90
