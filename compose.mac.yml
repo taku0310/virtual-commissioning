@@ -1,0 +1,16 @@
+# Mac 1台で全部を動かすときの差分。mac.env を .env に写すと、compose.yml に重なる。
+# MacのDockerでは macvlan が使えないので、Dockerの中だけのネットワークにして、OIPとパネルの口をMac自身にだけ開ける。
+services:
+  eic202-line1-adapter:
+    ports:
+      - "127.0.0.1:1502:502"   # Modbus。1024より小さい番号は管理者の許可が要ることがあるので、1502にする
+      - "127.0.0.1:8080:8080"  # パネル
+
+networks:
+  vrio_net: !override
+    name: vrio_mac_net
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 192.168.250.0/24
+          gateway: 192.168.250.254

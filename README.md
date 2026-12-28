@@ -20,7 +20,41 @@ git submodule update --init --recursive
 python3 -m pip install -r requirements-dev.txt
 ```
 
-## 起動と停止
+## 起動と停止（Mac 1台）
+
+M1以降のMac 1台で、仮想リモートI/O、代役PLC、OIPを全部動かす。Docker Desktop（Docker Compose 2.24.4以降）が要る。
+
+1. 設定を写す。
+
+   ```bash
+   cp mac.env .env
+   ```
+
+2. 起動する。最初はイメージを作るので時間がかかる。
+
+   ```bash
+   docker compose up -d --build
+   ```
+
+3. つながったかを見る。OIPを実行するまでは `"online":0` のままでよい。OIPの実行中に `"devices":{"online":1,"total":1}` と出る。
+
+   ```bash
+   docker compose exec softplc softplc --status
+   ```
+
+4. OIPのシーンを開いて実行する。手順は [デスクトップ版OIPの使い方](docs/oip-desktop.md) にある。
+
+パネルは <http://127.0.0.1:8080> で開く。OIPは `127.0.0.1` のポート `1502` につなぐ。どちらもMac自身からしか使えない。
+
+止めるとき:
+
+```bash
+docker compose down
+```
+
+この構成は、自社のソフトPLCや実機のリモートI/Oとはつなげない。つなぐときは、次のLinux PCの構成を使う。
+
+## 起動と停止（Linux PC、設備のネットワークにつなぐとき）
 
 Linux と Docker Compose が要る。仮想リモートI/O（192.168.250.1）と代役PLC（192.168.250.10）は、`vrio_net` という macvlan ネットワークに入る。
 
@@ -42,7 +76,7 @@ Linux と Docker Compose が要る。仮想リモートI/O（192.168.250.1）と
    docker compose up -d --build
    ```
 
-4. 同じネットワークのMac（M1以降）で、OIPのシーンを開いて実行する。手順は [デスクトップ版OIPの使い方](docs/oip-desktop.md) にある。
+4. 同じネットワークのMac（M1以降）で、OIPのシーンを開いて実行する。つなぐ先は `192.168.250.1` のポート `502`。手順は [デスクトップ版OIPの使い方](docs/oip-desktop.md) にある。
 
    OIPからセンサーの値が届くまで、代役PLCはつながらない。OIPを使わず、パネルだけで入力を動かすときは、`.env` に `VRIO_INPUT_TIMEOUT_MS=0` と書いてから起動する。
 

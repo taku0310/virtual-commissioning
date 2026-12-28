@@ -54,6 +54,8 @@ FULL: list[list[str]] = [
     ["ctest", "--test-dir", "build/soft-program-app", "--output-on-failure"],
     # Builds the images and runs the headless OIP tests and every acceptance test. Needs Docker.
     ["bash", "tests/acceptance/run.sh"],
+    # The one-Mac setup (mac.env): the same scene through the ports published on 127.0.0.1.
+    ["bash", "tests/acceptance/mac.sh"],
 ]
 
 EMPTY_MESSAGE = (
