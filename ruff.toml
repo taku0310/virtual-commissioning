@@ -1,0 +1,23 @@
+# 品質のルール（.claude/skills/quality-rules/lint-map.md）のうち、Python で機械が確かめるもの。
+# 上限の数字は config/projects/virtual-commissioning.yaml の quality.thresholds と同じにする。
+target-version = "py312"
+line-length = 120
+extend-exclude = ["parts"]
+
+[lint]
+select = ["E4", "E7", "E9", "F", "S110", "S608", "BLE001", "C901", "PLR0915", "PLR2004"]
+
+[lint.mccabe]
+max-complexity = 10
+
+[lint.pylint]
+max-statements = 50
+
+[lint.per-file-ignores]
+# ひな形（ai-team）から来たコード。基本の検査だけを掛け、書き方はひな形の側で直す。
+".claude/**" = ["BLE001", "C901", "F401", "PLR0915", "PLR2004"]
+"scripts/**" = ["BLE001", "C901", "F401", "PLR0915", "PLR2004"]
+"tests/{hooks,dashboard,quality-framework}/**" = ["E741", "F401", "PLR2004"]
+"tests/run_tests.py" = ["BLE001", "PLR2004"]
+# テストの期待値は決め打ちの数字で書く（QR-MNT-12）。
+"tests/**" = ["PLR2004"]

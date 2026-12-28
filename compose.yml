@@ -1,0 +1,25 @@
+# 仮想リモートI/Oと代役PLCをまとめて起動する。
+#   docker compose up -d --build
+# ネットワーク（既定の名前は vrio_net）は、先に parts/softplc-io-sim/scripts/create-network.sh で作る。
+name: virtual-commissioning
+
+include:
+  - path: machines/small-line/generated/docker-compose.yml
+
+services:
+  softplc:
+    image: small-line-softplc:latest
+    build:
+      context: parts/soft-program-app
+      dockerfile: docker/Dockerfile.softplc
+      additional_contexts:
+        program: machines/small-line/plc
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - ./machines/small-line/softplc.conf:/etc/softplc/softplc.conf:ro
+      - ./machines/small-line/scanner-devices.conf:/etc/softplc/scanner-devices.conf:ro
+    networks:
+      vrio_net:
+        ipv4_address: 192.168.250.10

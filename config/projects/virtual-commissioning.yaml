@@ -1,0 +1,22 @@
+project: virtual-commissioning
+display_name: VC環境（バーチャルコミッショニング）
+
+glossary:
+  仮想リモートI/O: 実機 NX-EIC202 の代わりに応答するソフト（softplc-io-sim）
+  代役PLC: 本番のソフトPLCの代わりに通信と順序を確かめるソフト（soft-program-app）
+
+constraints:
+  - PLCのプロジェクトと設定を変えずに、実機と仮想を切り替えられること
+  - 部品のリポジトリに、特定の設備の信号名や番地を入れない
+
+max_iterations: 5
+
+quality:
+  targets:
+    - 入力80点と出力64点の全点が、正しいビットだけに届く
+    - 代役PLCとの接続が1時間で0回しか切れない
+    - センサー変化が100ms以内にPLCへの送信データに現れる（200回の最大値）
+    - 生成し直していないI/Oリストの変更を検査で見つける
+  thresholds:
+    max_function_lines: 50
+    max_complexity: 10

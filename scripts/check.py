@@ -37,11 +37,22 @@ BASE: list[list[str]] = [
 ]
 
 QUICK: list[list[str]] = [
-    # e.g. ["npm", "run", "lint"], ["swift", "test"]
+    [sys.executable, "-m", "ruff", "check", "."],
+    [sys.executable, "tools/gen_machine.py", "--check", "machines/small-line"],
+    [sys.executable, "-m", "pytest", "-q", "tests/machine"],
+    ["cmake", "-S", "machines/small-line/plc/tests", "-B", "build/small-line"],
+    ["cmake", "--build", "build/small-line", "-j4"],
+    ["ctest", "--test-dir", "build/small-line", "--output-on-failure"],
 ]
 
 FULL: list[list[str]] = [
-    # e.g. ["npm", "run", "build"], ["xcodebuild", "test", "-scheme", "App"]
+    # The parts' own unit tests, at the versions this repository pins.
+    [sys.executable, "-m", "pytest", "-q", "parts/softplc-io-sim"],
+    ["cmake", "-S", "parts/soft-program-app", "-B", "build/soft-program-app", "-DSOFTPLC_WERROR=ON"],
+    ["cmake", "--build", "build/soft-program-app", "-j4"],
+    ["ctest", "--test-dir", "build/soft-program-app", "--output-on-failure"],
+    # Builds the images and runs AT-01 to AT-03 and the 20 cycles. Needs Docker.
+    ["bash", "tests/acceptance/run.sh"],
 ]
 
 EMPTY_MESSAGE = (

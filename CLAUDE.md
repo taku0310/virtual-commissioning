@@ -41,21 +41,24 @@
 
 ---
 
-<!-- 以下は複製先で埋める -->
-
 ## プロジェクト概要
 
-（何を作るか、誰のためか）
+実機のリモートI/Oなしで、PLCのプロジェクトを変えずに、順序とインターロックを3D設備で検証できる環境（バーチャルコミッショニング）を作る。使うのは設備メーカーの制御設計者。
+部品はサブモジュール（`parts/`）で束ね、設備に固有のものは `machines/` に置く。設計書は `docs/superpowers/specs/`。
 
 ## 言語・ビルド・テスト
 
-- 言語 / フレームワーク:
-- ビルド:
-- テスト:
-- lint:
+- 言語 / フレームワーク: Python 3.12（道具と試験）、C11（試験用PLCプログラム）、Docker Compose（起動）
+- ビルド: `git submodule update --init --recursive` のあと、CMake（`parts/soft-program-app`）
+- テスト: `python3 scripts/check.py`（QUICK + FULL。先に `python3 -m pip install -r requirements-dev.txt`）
+- lint: `python3 -m ruff check .`（設定は `ruff.toml`）
 
 （ここに書いたコマンドは `scripts/check.py` の `QUICK` / `FULL` にも登録する）
 
 ## 固有の制約
 
--
+- `parts/` の中身をここから直接直さない。部品のリポジトリでPRをマージしてから、サブモジュールの版を上げ、受け入れ試験をやり直す。
+- 部品のリポジトリに、特定の設備の信号名や番地を入れない。
+- `generated/` は自動生成。手で編集しない。
+- 仮想リモートI/Oと実機を同時につながない（IPアドレスが重複する）。工場LANにはつながない（パネルとModbusに認証がない）。
+- 有償ソフトを使わない。GPLv3のソフトを組み込まない。

@@ -1,0 +1,3 @@
+# 開発とCIで使うもの。parts/softplc-io-sim の依存（pymodbus など）も一緒に入る。
+-e ./parts/softplc-io-sim[dev]
+ruff==0.17.8
