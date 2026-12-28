@@ -65,7 +65,7 @@
 - Consumes: `IoState.modbus_input_bits()`、`output_bits()`、`set_modbus_inputs(addr, values)`
 - Produces: FC3とFC16は保持レジスタ、FC4は入力レジスタ。レジスタ数は `(バイト数 + 1) // 2`。`bits_to_registers(bits: Sequence[bool]) -> list[int]`、`registers_to_bits(regs: Sequence[int]) -> list[bool]`
 
-- [ ] **Step 1: 失敗するテストを書く**（今ある `env` と `client` の fixture を使う。`shm.read_in()` は10バイト）
+- [x] **Step 1: 失敗するテストを書く**（今ある `env` と `client` の fixture を使う。`shm.read_in()` は10バイト）
 
 | テスト | 操作 → 期待値 |
 |---|---|
@@ -81,11 +81,11 @@
 | `test_override_beats_register` | 0番のビットを強制ON、FC16で0 → `read_in()[0] & 1 == 1` |
 | `test_odd_size_area` | 入力3バイトの共有メモリ。`[0xFFFF, 0xFFFF]` を書く → `read_in() == b"\xff\xff\xff"`、FC3は `[0xFFFF, 0x00FF]`（信号の定義がない空のCSVを使う） |
 
-- [ ] **Step 2:** `python -m pytest tests/service/test_modbus.py -q` → 新しいテストが失敗する（例外コード1が返る）
-- [ ] **Step 3:** `IoContext` に FC3、FC4、FC16 を足す。範囲はレジスタ単位で先に調べ、奇数バイトの最後の上位8ビットは書き込み前に捨てる。冒頭の説明文の「registers are not supported」を直す
-- [ ] **Step 4:** `python -m pytest -q` → 全件合格
-- [ ] **Step 5:** README の割付表の節に、レジスタの対応（FC3、FC4、FC16、ビットの位置の式、対応しない機能）を書く
-- [ ] **Step 6:** コミット `feat(service): serve IO as Modbus registers (FC3/FC4/FC16)`
+- [x] **Step 2:** `python -m pytest tests/service/test_modbus.py -q` → 新しいテストが失敗する（例外コード1が返る）
+- [x] **Step 3:** `IoContext` に FC3、FC4、FC16 を足す。範囲はレジスタ単位で先に調べ、奇数バイトの最後の上位8ビットは書き込み前に捨てる。冒頭の説明文の「registers are not supported」を直す
+- [x] **Step 4:** `python -m pytest -q` → 全件合格
+- [x] **Step 5:** README の割付表の節に、レジスタの対応（FC3、FC4、FC16、ビットの位置の式、対応しない機能）を書く
+- [x] **Step 6:** コミット `feat(service): serve IO as Modbus registers (FC3/FC4/FC16)`
 
 ### Task 3: softplc-io-sim の生成ツール（FR-04）
 
@@ -94,7 +94,7 @@
 **Interfaces:**
 - Produces: CSVの列 `...,fixed,register,register_bit,oip_address`。`emit_compose(devices, build_context="..")`、`generate(io_dir, out_dir, build_context="..")`、コマンドの `--build-context PATH`
 
-- [ ] **Step 1: 失敗するテストを書く**
+- [x] **Step 1: 失敗するテストを書く**
 
 | テスト | 期待値 |
 |---|---|
@@ -104,11 +104,11 @@
 | `test_build_context_default` | 省略時、全サービスの `build.context == ".."` |
 | `test_build_context_option` | `--build-context ../../../parts/x` → 全サービスの `build.context` がその文字列。同じ引数の `--check` は0、引数なしの `--check` は1 |
 
-- [ ] **Step 2:** `python -m pytest tests/gen -q` → 新しいテストが失敗する
-- [ ] **Step 3:** 実装する。`register = byte // 2`、`register_bit = (byte % 2) * 8 + bit`
-- [ ] **Step 4:** `PYTHONPATH=tools python -m vrio_gen` で `generated/` を作り直し、`python -m pytest -q` → 全件合格
-- [ ] **Step 5:** README の「生成」に `--build-context` を書く
-- [ ] **Step 6:** コミット `feat(gen): add register and OIP address columns, --build-context` → push して下書きのPRを作る
+- [x] **Step 2:** `python -m pytest tests/gen -q` → 新しいテストが失敗する
+- [x] **Step 3:** 実装する。`register = byte // 2`、`register_bit = (byte % 2) * 8 + bit`
+- [x] **Step 4:** `PYTHONPATH=tools python -m vrio_gen` で `generated/` を作り直し、`python -m pytest -q` → 全件合格
+- [x] **Step 5:** README の「生成」に `--build-context` を書く
+- [x] **Step 6:** コミット `feat(gen): add register and OIP address columns, --build-context` → push して下書きのPRを作る
 
 ### Task 4: soft-program-app の、外からプログラムを渡す口
 
@@ -117,19 +117,19 @@
 **Interfaces:**
 - Produces: `plc_status_t softplc_register_programs(plc_runtime_t *rt);`。CMakeの `SOFTPLC_PROGRAM_DIR`（既定は `examples`。直下の `*.c` を全部組み込み、そのフォルダをincludeに足す）。Dockerの名前付きビルドコンテキスト `program`（既定は `examples` の中身）
 
-- [ ] **Step 1: 失敗する検査を書く。** `probe.c` は `softplc_register_programs` を定義し、最初のスキャンで標準エラーに `probe program running` を1行書くPOUを登録する。CIと同じ次のコマンドで確かめる
+- [x] **Step 1: 失敗する検査を書く。** `probe.c` は `softplc_register_programs` を定義し、最初のスキャンで標準エラーに `probe program running` を1行書くPOUを登録する。CIと同じ次のコマンドで確かめる
 
 ```bash
 cmake -S . -B build-probe -DSOFTPLC_WERROR=ON -DSOFTPLC_PROGRAM_DIR=$PWD/tests/program_dir && cmake --build build-probe -j4 --target softplc
 SOFTPLC_ADAPTERS=loopback SOFTPLC_MAX_SCANS=5 ./build-probe/softplc 2>&1 | grep -q 'probe program running'
 ```
 
-- [ ] **Step 2:** 動かす → `grep` が失敗する（デモが動くため）
-- [ ] **Step 3:** 実装する。`softplc_main.c` は `demo_program.h` を読まず、登録関数だけを呼ぶ。戻り値が `PLC_OK` でなければ、今と同じく起動をやめる。存在しないフォルダ、または `*.c` がないフォルダは、CMakeの構成で `FATAL_ERROR` にする
-- [ ] **Step 4:** Step 1 のコマンドが成功する。既定の構成で `ctest` が15件合格する。空のフォルダを渡すと構成が失敗する
-- [ ] **Step 5:** `Dockerfile.softplc` に `FROM scratch AS program` ＋ `COPY examples /` の段を足し、ビルドの段で `COPY --from=program / ./program/`、`-DSOFTPLC_PROGRAM_DIR=/src/program` とする
-- [ ] **Step 6:** CIに Step 1 の検査を足し、README に渡し方（CMakeと `--build-context program=DIR`）を書く
-- [ ] **Step 7:** コミット `Let a build supply its own PLC program` → push して下書きのPRを作る
+- [x] **Step 2:** 動かす → `grep` が失敗する（デモが動くため）
+- [x] **Step 3:** 実装する。`softplc_main.c` は `demo_program.h` を読まず、登録関数だけを呼ぶ。戻り値が `PLC_OK` でなければ、今と同じく起動をやめる。存在しないフォルダ、または `*.c` がないフォルダは、CMakeの構成で `FATAL_ERROR` にする
+- [x] **Step 4:** Step 1 のコマンドが成功する。既定の構成で `ctest` が15件合格する。空のフォルダを渡すと構成が失敗する
+- [x] **Step 5:** `Dockerfile.softplc` に `FROM scratch AS program` ＋ `COPY examples /` の段を足し、ビルドの段で `COPY --from=program / ./program/`、`-DSOFTPLC_PROGRAM_DIR=/src/program` とする
+- [x] **Step 6:** CIに Step 1 の検査を足し、README に渡し方（CMakeと `--build-context program=DIR`）を書く
+- [x] **Step 7:** コミット `Let a build supply its own PLC program` → push して下書きのPRを作る
 
 ### Task 5: 小型設備の信号と生成物
 
@@ -139,8 +139,8 @@ SOFTPLC_ADAPTERS=loopback SOFTPLC_MAX_SCANS=5 ./build-probe/softplc 2>&1 | grep 
 - Consumes: Task 3 のCSVの列と `generate(...)`
 - Produces: `python3 tools/gen_machine.py [--check] machines/small-line`（最新なら0、古ければ1、I/Oリストの誤りは2）。`signals.h` は信号ごとに `#define <NAME>_BYTE` と `<NAME>_BIT` を持つ。入力のバイトは、機器1台分の接続状態の1バイトを足した値。ほかに `HEALTH_BYTE 0`
 
-- [ ] **Step 1:** I/Oリストを、要件定義書5.3の10信号で書く（`S_ESTOP_OK` は `fixed: 1`）。`softplc.conf` は `role = scanner`、`instance = small-line`、`cycle_us = 10000`、`failsafe = clear`
-- [ ] **Step 2: 失敗するテストを書く**
+- [x] **Step 1:** I/Oリストを、要件定義書5.3の10信号で書く（`S_ESTOP_OK` は `fixed: 1`）。`softplc.conf` は `role = scanner`、`instance = small-line`、`cycle_us = 10000`、`failsafe = clear`
+- [x] **Step 2: 失敗するテストを書く**
 
 | テスト | 期待値 |
 |---|---|
@@ -151,10 +151,10 @@ SOFTPLC_ADAPTERS=loopback SOFTPLC_MAX_SCANS=5 ./build-probe/softplc 2>&1 | grep 
 | `test_scanner_devices_matches_adapter_conf` | 機器表が `192.168.250.1 199 148 100 8 10 10000 2 clear` と一致し、番号とサイズが `adapter.conf` と同じ |
 | `test_parts_have_no_line_program` | `parts/soft-program-app` に `S_WORK_PRESENT` の文字がない |
 
-- [ ] **Step 3:** `python3 -m pytest tests/machine -q` → 失敗する
-- [ ] **Step 4:** `gen_machine.py` を書いて生成する。ビルド元には `../../../parts/softplc-io-sim` を渡す
-- [ ] **Step 5:** `QUICK` に `tests/machine` の pytest と `tools/gen_machine.py --check machines/small-line` を足す → `python3 scripts/check.py --quick` が0
-- [ ] **Step 6:** コミット `小型設備のI/Oリストと生成物を追加`
+- [x] **Step 3:** `python3 -m pytest tests/machine -q` → 失敗する
+- [x] **Step 4:** `gen_machine.py` を書いて生成する。ビルド元には `../../../parts/softplc-io-sim` を渡す
+- [x] **Step 5:** `QUICK` に `tests/machine` の pytest と `tools/gen_machine.py --check machines/small-line` を足す → `python3 scripts/check.py --quick` が0
+- [x] **Step 6:** コミット `小型設備のI/Oリストと生成物を追加`
 
 ### Task 6: 試験用PLCプログラム（FR-14）
 

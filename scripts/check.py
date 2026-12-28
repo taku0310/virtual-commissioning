@@ -38,6 +38,8 @@ BASE: list[list[str]] = [
 
 QUICK: list[list[str]] = [
     [sys.executable, "-m", "ruff", "check", "."],
+    [sys.executable, "tools/gen_machine.py", "--check", "machines/small-line"],
+    [sys.executable, "-m", "pytest", "-q", "tests/machine"],
 ]
 
 FULL: list[list[str]] = [
