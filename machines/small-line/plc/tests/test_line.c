@@ -46,7 +46,8 @@ static void close_after_open(void) {
 static void test_one_cycle(void) {
     setup();      CHECK_OUT(0, 0, 1, 1);
     to_convey();  CHECK_EQ_INT(g_l.step, LINE_CONVEY); CHECK_OUT(1, 0, 1, 1);
-    to_lower();   CHECK_EQ_INT(g_l.step, LINE_LOWER);  CHECK_OUT(0, 1, 1, 1);
+    to_lower();   CHECK_EQ_INT(g_l.step, LINE_LOWER);  CHECK_OUT(0, 0, 1, 1);
+    scan_ms(200); CHECK_EQ_INT(g_l.step, LINE_LOWER);  CHECK_OUT(0, 1, 1, 1);
     to_hold();    CHECK_EQ_INT(g_l.step, LINE_HOLD);   CHECK_OUT(0, 1, 1, 1);
     to_raise();   CHECK_EQ_INT(g_l.step, LINE_RAISE);  CHECK_OUT(0, 0, 1, 1);
     to_eject();   CHECK_EQ_INT(g_l.step, LINE_EJECT);  CHECK_OUT(1, 0, 0, 1);
@@ -79,6 +80,50 @@ static void test_conveyor_needs_cyl_up(void) {
     CHECK_EQ_INT(g_out.conv_run, 0);
 }
 
+/* シリンダは、コンベアの指令がOFFになって0.2秒たってから下げる。 */
+static void test_lowering_waits_for_conveyor_to_stop(void) {
+    to_lower();    CHECK_EQ_INT(g_out.conv_run, 0); CHECK_EQ_INT(g_out.cyl_down, 0);
+    scan_ms(190);  CHECK_EQ_INT(g_out.cyl_down, 0);
+    scan();        CHECK_EQ_INT(g_out.cyl_down, 1); CHECK_EQ_INT(g_out.conv_run, 0);
+}
+
+static void eject_done(void) { g_in.work_at_stopper = false; scan_ms(500); CHECK_EQ_INT(g_l.step, LINE_WAIT); }
+
+/* 排出中に在荷センサーを通り過ぎた次のワークを、忘れずに搬送する。 */
+static void test_work_arriving_during_eject(void) {
+    to_eject();
+    g_in.work_present = true;  scan();
+    g_in.work_present = false; scan();
+    eject_done();
+    scan(); CHECK_EQ_INT(g_l.step, LINE_CONVEY); CHECK_OUT(1, 0, 1, 1);
+    g_in.work_at_stopper = true; scan(); CHECK_EQ_INT(g_l.step, LINE_LOWER);
+    g_in.cyl_up = false; g_in.cyl_down = true; scan(); scan_ms(500);
+    g_in.cyl_down = false; g_in.cyl_up = true; scan(); CHECK_EQ_INT(g_l.step, LINE_EJECT);
+    eject_done();
+    scan_ms(1000); CHECK_EQ_INT(g_l.step, LINE_WAIT); /* 覚えていたのは1個分だけ */
+}
+
+/* 搬送中に、すぐ後ろの次のワークが在荷センサーを通り過ぎた場合。 */
+static void test_work_arriving_during_convey(void) {
+    setup(); g_in.work_present = true; scan(); scan_ms(100);
+    g_in.work_present = false; scan();
+    g_in.work_present = true;  scan();
+    g_in.work_present = false; g_in.work_at_stopper = true; scan(); CHECK_EQ_INT(g_l.step, LINE_LOWER);
+    g_in.cyl_up = false; g_in.cyl_down = true; scan(); scan_ms(500);
+    g_in.cyl_down = false; g_in.cyl_up = true; scan(); CHECK_EQ_INT(g_l.step, LINE_EJECT);
+    eject_done();
+    scan(); CHECK_EQ_INT(g_l.step, LINE_CONVEY);
+}
+
+/* 異常で止まったら、ワークは人が取り除くかもしれないので、覚えていたことを捨てる。 */
+static void test_fault_forgets_work_behind(void) {
+    to_eject();
+    g_in.work_present = true;  scan();
+    g_in.work_present = false; g_in.work_at_stopper = false; scan();
+    close_after_open(); CHECK_EQ_INT(g_l.step, LINE_WAIT);
+    scan_ms(1000);      CHECK_EQ_INT(g_l.step, LINE_WAIT);
+}
+
 static void check_timeout(void (*enter)(void), line_step_t step, int limit_ms) {
     enter();
     CHECK_EQ_INT(g_l.step, step);
@@ -88,13 +133,23 @@ static void check_timeout(void (*enter)(void), line_step_t step, int limit_ms) {
 
 static void test_timeouts(void) {
     check_timeout(to_convey, LINE_CONVEY, 10000);
-    check_timeout(to_lower,  LINE_LOWER,  3000);
+    check_timeout(to_lower,  LINE_LOWER,  3200); /* 待つ0.2秒 + 下降の3秒 */
     check_timeout(to_raise,  LINE_RAISE,  3000);
     check_timeout(to_eject,  LINE_EJECT,  10000);
 }
 
 static void test_wait_has_no_timeout(void) {
     setup(); scan_ms(60000); CHECK_EQ_INT(g_l.step, LINE_WAIT);
+}
+
+/* シリンダが下がったまま、または上限がOFFに固着していると、復帰しても異常に戻る。 */
+static void test_wait_faults_when_cylinder_not_up(void) {
+    setup(); scan_ms(60000);
+    g_in.cyl_up = false;
+    scan_ms(2990); CHECK_EQ_INT(g_l.step, LINE_WAIT);
+    scan();        CHECK_FAULT();
+    close_after_open(); CHECK_EQ_INT(g_l.step, LINE_WAIT);
+    scan_ms(3000); CHECK_FAULT();
 }
 
 static void test_stop_causes_same_scan(void) {
@@ -156,7 +211,8 @@ static void test_restart_with_work_at_stopper(void) {
     to_lower();
     g_in.door_closed = false; scan(); CHECK_FAULT();
     g_in.door_closed = true;  scan(); CHECK_EQ_INT(g_l.step, LINE_WAIT);
-    scan(); CHECK_EQ_INT(g_l.step, LINE_LOWER); CHECK_OUT(0, 1, 1, 1);
+    scan(); CHECK_EQ_INT(g_l.step, LINE_LOWER);
+    scan_ms(200); CHECK_OUT(0, 1, 1, 1);
 }
 
 /* ドアを開けたあとに通信が切れたら、それまでの「開いた」は数えない。
@@ -192,8 +248,13 @@ int main(void) {
     test_hold_time();
     test_eject_needs_continuous_clear();
     test_conveyor_needs_cyl_up();
+    test_lowering_waits_for_conveyor_to_stop();
+    test_work_arriving_during_eject();
+    test_work_arriving_during_convey();
+    test_fault_forgets_work_behind();
     test_timeouts();
     test_wait_has_no_timeout();
+    test_wait_faults_when_cylinder_not_up();
     test_stop_causes_same_scan();
     test_waits_before_first_connection();
     test_no_restart_without_door();

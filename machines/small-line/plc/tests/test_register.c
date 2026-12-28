@@ -1,6 +1,9 @@
 /* プロセスイメージの番地の試験。番地は要件定義書5.3の「代役PLC」の列をそのまま書く。 */
+#define _POSIX_C_SOURCE 200809L /* nanosleep */
 #include "softplc/user_program.h"
 #include "test_util.h"
+
+#include <time.h>
 
 static plc_runtime_t       *g_rt;
 static plc_process_image_t *g_pi;
@@ -8,6 +11,8 @@ static plc_process_image_t *g_pi;
 static void set_i(size_t byte, unsigned bit, bool v) { plc_pi_set_bit(g_pi, PLC_AREA_I, byte, bit, v); }
 static bool q(size_t byte, unsigned bit) { return plc_pi_get_bit(g_pi, PLC_AREA_Q, byte, bit); }
 static void scan(void) { CHECK_EQ_INT(plc_runtime_scan_once(g_rt), PLC_OK); }
+
+static void wait_ms(long ms) { nanosleep(&(struct timespec){.tv_nsec = ms * 1000000}, NULL); }
 
 static void setup(PLC_BYTE health) {
     plc_runtime_config_t rc;
@@ -39,7 +44,9 @@ static void test_addresses(void) {
     CHECK_EQ_INT(plc_pi_get_byte(g_pi, PLC_AREA_Q, 0), 0x04); /* Y_STOPPER だけ */
     set_i(1, 0, true); scan();                                /* S_WORK_PRESENT */
     CHECK_EQ_INT(plc_pi_get_byte(g_pi, PLC_AREA_Q, 0), 0x05); /* + Y_CONV_RUN */
-    set_i(1, 1, true); scan();                                /* S_WORK_STOPPER */
+    set_i(1, 1, true); scan();                                /* S_WORK_STOPPER: コンベアだけ止まる */
+    CHECK_EQ_INT(plc_pi_get_byte(g_pi, PLC_AREA_Q, 0), 0x04);
+    wait_ms(250); scan();
     CHECK_EQ_INT(plc_pi_get_byte(g_pi, PLC_AREA_Q, 0), 0x06); /* Y_CYL_DOWN + Y_STOPPER */
     CHECK_EQ_INT(plc_pi_get_byte(g_pi, PLC_AREA_Q, 1), 0x01); /* Y_LAMP_GREEN */
     set_i(1, 3, true); scan();                                /* S_CYL_DOWN: 上限と同時 */

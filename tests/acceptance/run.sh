@@ -30,9 +30,6 @@ docker run --rm --network none -v "$ROOT/machines/small-line/oip:/app/machines/s
 created_network=
 cleanup() {
   local rc=$?
-  if [ "$rc" -ne 0 ]; then
-    docker compose --profile oip logs --no-color --tail 200 || true
-  fi
   docker compose --profile oip down -v --remove-orphans || true
   if [ -n "$created_network" ]; then
     docker network rm "$VRIO_NETWORK" >/dev/null || true

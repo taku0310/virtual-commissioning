@@ -15,7 +15,7 @@
 typedef enum {
     LINE_WAIT,   /* 待機 */
     LINE_CONVEY, /* 搬送 */
-    LINE_LOWER,  /* 下降 */
+    LINE_LOWER,  /* 下降。コンベアが止まるのを待ってから下げる */
     LINE_HOLD,   /* 保持 */
     LINE_RAISE,  /* 上昇 */
     LINE_EJECT,  /* 排出 */
@@ -38,6 +38,9 @@ typedef struct {
     line_step_t step;
     PLC_TIME    in_step;     /* 今の工程に入ってからの時間 */
     PLC_TIME    clear_for;   /* 排出中、ストッパ位置が空いている時間 */
+    PLC_TIME    not_up_for;  /* 待機中、シリンダ上限がOFFの時間 */
+    bool        was_present; /* 前のスキャンの在荷 */
+    bool        follower;    /* 次のワークが、コンベアの運転中に在荷センサーに来た。覚えるのは1個分 */
     bool        was_online;  /* 一度でも接続した */
     bool        door_opened; /* 異常のあと、接続中にドアが開いた */
 } line_t;
