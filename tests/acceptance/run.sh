@@ -12,6 +12,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 export VRIO_NETWORK=vc_test_net
 export COMPOSE_PROJECT_NAME=vc-test
+export COMPOSE_FILE=compose.yml:tests/acceptance/oip.compose.yml
 
 if git submodule status --recursive | grep -q '^-'; then
   echo "サブモジュールが取得されていません。git submodule update --init --recursive を実行してください。" >&2
@@ -19,16 +20,16 @@ if git submodule status --recursive | grep -q '^-'; then
 fi
 
 if [ "${VC_SKIP_BUILD:-}" != 1 ]; then
-  docker compose build
+  docker compose --profile oip build
 fi
 
 created_network=
 cleanup() {
   local rc=$?
   if [ "$rc" -ne 0 ]; then
-    docker compose logs --no-color --tail 200 || true
+    docker compose --profile oip logs --no-color --tail 200 || true
   fi
-  docker compose down -v --remove-orphans || true
+  docker compose --profile oip down -v --remove-orphans || true
   if [ -n "$created_network" ]; then
     docker network rm "$VRIO_NETWORK" >/dev/null || true
   fi

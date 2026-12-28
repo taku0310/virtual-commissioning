@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import time
 import urllib.request
@@ -13,6 +14,7 @@ IO_HOST = "192.168.250.1"
 PANEL_URL = f"http://{IO_HOST}:8080"
 IO_SERVICES = ("eic202-line1-adapter", "eic202-line1-service")
 PLC_SERVICE = "softplc"
+OIP_SERVICE = "oip"
 
 # 試験対象は手元のコンテナなので、プロキシを通さない。
 _opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -51,16 +53,19 @@ def _adapter_alive() -> bool:
 
 
 class Stack:
+    def __init__(self, oip_mode: str = "scene"):
+        self._env = {**os.environ, "OIP_MODE": oip_mode}
+
     def _compose(self, *args: str, timeout: float = 60) -> subprocess.CompletedProcess:
-        return subprocess.run(["docker", "compose", *args], cwd=ROOT, capture_output=True,
-                              text=True, timeout=timeout)
+        return subprocess.run(["docker", "compose", "--profile", "oip", *args], cwd=ROOT, env=self._env,
+                              capture_output=True, text=True, timeout=timeout)
 
     def _run(self, *args: str) -> None:
         r = self._compose(*args)
         assert r.returncode == 0, f"docker compose {' '.join(args)}: {r.stderr}"
 
     def up(self, *services: str) -> None:
-        """起動し、仮想リモートI/Oが応答するまで待つ。"""
+        """挙げたサービスを起動し、仮想リモートI/Oが応答するまで待つ。"""
         self._run("up", "-d", "--no-build", *services)
         wait_until(_adapter_alive, 30, "仮想リモートI/Oの起動", 0.2)
 

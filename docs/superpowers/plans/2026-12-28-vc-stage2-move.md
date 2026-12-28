@@ -68,20 +68,20 @@
 - Produces: 環境変数 `OIP_MODE`（`points` か `scene`）、`OIP_TARGET`（既定 `192.168.250.1:502`）。
 - Produces: `oip_sim.OipSim(url)` の `state() -> dict`、`set_inputs(*addresses: str)`。fixture `oip_points`。コンテナのIPは 192.168.250.20。サービス名は `oip`、composeのprofileは `oip`。
 
-- [ ] **Step 1:** サブモジュールを追加する（`shallow = true`）。`git -C parts/oip rev-parse HEAD` が固定の版と一致し、`python3 scripts/check.py --quick` が終了コード0
-- [ ] **Step 2: 失敗する試験を書く**（`link.test.mjs`。相手は `scripts/lib/modbus-tcp-listen.mjs` を使った試験用サーバー）
+- [x] **Step 1:** サブモジュールを追加する（`shallow = true`）。`git -C parts/oip rev-parse HEAD` が固定の版と一致し、`python3 scripts/check.py --quick` が終了コード0
+- [x] **Step 2: 失敗する試験を書く**（`link.test.mjs`。相手は `scripts/lib/modbus-tcp-listen.mjs` を使った試験用サーバー）
   - `%IX1.0` だけON → FC16で先頭0、5語、`[0x0100, 0, 0, 0, 0]` が届く
   - サーバーのFC4の値 `[0x0004, 0, 0, 0]` → `commands()['%QX0.2'] === true`、ほかの63点は `false`
   - サーバーを止めると、1.5秒以内に64点とも `false`
-- [ ] **Step 3:** `node --test tools/oip-headless/test/link.test.mjs`。Expected: `link.mjs` がないため失敗
-- [ ] **Step 4:** `link.mjs` と、points の `server.mjs` を書く。同じコマンドが3件合格
-- [ ] **Step 5: 本物につなぐ。** `test_at02_oip.py`（`Scanner` をPLCの代わりに使う）
+- [x] **Step 3:** `node --test tools/oip-headless/test/link.test.mjs`。Expected: `link.mjs` がないため失敗
+- [x] **Step 4:** `link.mjs` と、points の `server.mjs` を書く。同じコマンドが3件合格
+- [x] **Step 5: 本物につなぐ。** `test_at02_oip.py`（`Scanner` をPLCの代わりに使う）
   - `test_inputs_one_by_one`: 80点を1点ずつON。スキャナに届く10バイトが、その点と固定の1点（番号4）だけON
   - `test_outputs_one_by_one`: 64点を1点ずつON。`commands` で、その点だけが `true`
   - `test_latency`: 100回の切り替えで、`set_inputs` を呼んでからスキャナに届くまで最大100 ms以内
   - Run: `bash tests/acceptance/run.sh -k at02`。Expected: 1段目の3件と合わせて6件合格
-- [ ] **Step 6:** イメージの作り方を決める。`npm ci` はOIPの `package-lock.json` のまま行い、`apt-get` を使わない。`run.sh` は `oip` のイメージも作り、`VC_SKIP_BUILD=1` に従う
-- [ ] **Step 7:** コミット「画面なしのOIPで144点を読み書きする」
+- [x] **Step 6:** イメージの作り方を決める。`npm ci` はOIPの `package-lock.json` のまま行い、`apt-get` を使わない。`run.sh` は `oip` のイメージも作り、`VC_SKIP_BUILD=1` に従う
+- [x] **Step 7:** コミット「画面なしのOIPで144点を読み書きする」
 
 ### Task 2: 書き込みが途切れたらPLCとの接続をやめる（設計書 7。softplc-io-sim）
 

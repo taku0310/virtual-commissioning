@@ -4,3 +4,7 @@
 [submodule "parts/soft-program-app"]
 	path = parts/soft-program-app
 	url = https://github.com/taku0310/soft-program-app.git
+[submodule "parts/oip"]
+	path = parts/oip
+	url = https://github.com/Open-Industry-Project/Open-Industry-Project.git
+	shallow = true
