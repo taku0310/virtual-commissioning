@@ -170,16 +170,16 @@
 **Interfaces:**
 - Consumes: `oip_stack`、`OipSim`、`set_override`、`ONE_CYCLE`（1段目の `test_cycles.py`）
 
-- [ ] **Step 1: AT-04 を書いて動かす。** `test_at04_20_cycles`: `removed` が20になるまで待ち（制限240秒）、20個目の `removed` までの履歴を見る。センサーの変化が `ONE_CYCLE` と同じ順で20回、`spawned` が20回、`removed` が20回。`max_lag_ms` を測った値として出す
-- [ ] **Step 2: AT-05 を書いて動かす**
+- [x] **Step 1: AT-04 を書いて動かす。** `test_at04_20_cycles`: `removed` が20になるまで待ち（制限240秒）、20個目の `removed` までの履歴を見る。センサーの変化が `ONE_CYCLE` と同じ順で20回、`spawned` が20回、`removed` が20回。`max_lag_ms` を測った値として出す
+- [x] **Step 2: AT-05 を書いて動かす**
   - `test_stuck_cylinder_down`: 上限がONのとき下限（番号3）をONに強制 → 1秒以内に全出力OFF
   - `test_stuck_stopper_eye`: ストッパ位置（番号1）をOFFに強制 → 搬送の開始から9.5〜11秒で全出力OFF
   - `test_io_stopped`: adapterとserviceを強制終了 → OIPの `commands` が1.5秒以内に全部 `false`
   - `test_oip_stopped`: OIPを強制終了 → 2秒以内に全出力OFF。起動し直して接続が戻っても、3秒間OFFのまま。ドアを開けて閉めると、`removed` が1増える
   - `test_io_restarted`: 仮想リモートI/Oを起動し直しても、ドアの開け閉めまで全出力OFF（1段目の持ち越し）
-- [ ] **Step 3: 起動の順番。** `test_oip_started_last`: 先に起動した5秒間、PLCの `online` は0。OIPを起動すると30秒以内にコンベアが動く。`test_oip_started_first`: OIPだけ先に起動して5秒 → `connected` は `false` で動き続け、残りを起動すると30秒以内にコンベアが動く
-- [ ] **Step 4:** 試験が本物を見ていることを確かめる。設定を0にすると `test_oip_stopped` が失敗することを1回見て、戻す
-- [ ] **Step 5:** `at04-repeat.yml`: 手動の起動と、このファイルの変更で動き、AT-04を5回続けて行う。手動の起動は `main` に入るまで使えないため、変更でも動くようにする
+- [x] **Step 3: 起動の順番。** `test_oip_started_last`: 先に起動した5秒間、PLCの `online` は0。OIPを起動すると30秒以内にコンベアが動く。`test_oip_started_first`: OIPだけ先に起動して5秒 → `connected` は `false` で動き続け、残りを起動すると30秒以内にコンベアが動く
+- [x] **Step 4:** 試験が本物を見ていることを確かめる。設定を0にすると `test_oip_stopped` が失敗することを1回見て、戻す
+- [x] **Step 5:** `at04-repeat.yml`: 手動の起動と、このファイルの変更で動き、AT-04を5回続けて行う。手動の起動は `main` に入るまで使えないため、変更でも動くようにする
 - [ ] **Step 6:** `python3 scripts/check.py` が終了コード0。コミットして、新しい下書きPR（PR #1 のマージ後）に送る。CIの `check` が15分以内、`at04-repeat` が5回とも合格
 
 ### Task 6: デスクトップ版（設計書 9）
@@ -187,15 +187,15 @@
 **Files:**
 - Create: `.github/workflows/oip-installer.yml`、`docs/oip-desktop.md`、`docs/test-records/at04-desktop.md`
 
-- [ ] **Step 1:** `oip-installer.yml` を書く。`windows-latest`、Node 24、`parts/oip` で `npm ci`、`npm run native:build`、`npm --prefix apps/native/packaging ci --ignore-scripts`、`node scripts/native-installer.mjs --version 2026.12.1`。手動の起動と、このファイルか `parts/oip` の変更で動く。権限は `contents: read` だけ、秘密の値は使わない。成果物は90日残す
-- [ ] **Step 2:** 実行が成功し、`Open-Industry-Project-Setup-2026.12.1.exe` が成果物にある。続けて2回、原因の違う失敗をしたら、Windows PCでビルドする手順に切り替える
-- [ ] **Step 3:** 手順書を書く。入手、Windowsの警告、プロジェクトの開き方、接続先（OIPがPLCに読みに行く方式、192.168.250.1、502、先頭の番地は入出力とも0。この設定はプロジェクトに保存されない）、9章の確認項目、一時停止を使わないこと、止まったときの直し方
-- [ ] **Step 4:** 記録の用紙に、確認項目と記入欄を書く。結果は空欄で「未実施」とする。コミット
+- [x] **Step 1:** `oip-installer.yml` を書く。`windows-latest`、Node 24、`parts/oip` で `npm ci`、`npm run native:build`、`npm --prefix apps/native/packaging ci --ignore-scripts`、`node scripts/native-installer.mjs --version 2099.1.1`（公式版への自動更新を防ぐ番号）。手動の起動と、このファイルか `parts/oip` の変更で動く。権限は `contents: read` だけ、秘密の値は使わない。成果物は90日残す
+- [ ] **Step 2:** 実行が成功し、`Open-Industry-Project-Setup-2099.1.1.exe` が成果物にある。続けて2回、原因の違う失敗をしたら、Windows PCでビルドする手順に切り替える
+- [x] **Step 3:** 手順書を書く。入手、Windowsの警告、プロジェクトの開き方、接続先（OIPがPLCに読みに行く方式、192.168.250.1、502、先頭の番地は入出力とも0。この設定はプロジェクトに保存されない）、9章の確認項目、一時停止を使わないこと、止まったときの直し方
+- [x] **Step 4:** 記録の用紙に、確認項目と記入欄を書く。結果は空欄で「未実施」とする。コミット
 - [ ] **Step 5（ユーザー）:** Windows PCで確認し、結果を伝える。それを記録に書く
 
 ### Task 7: 仕上げ
 
-- [ ] **Step 1:** README（起動の手順、OIPの使い方、`.env`）と、CLAUDE.md の「言語・ビルド・テスト」を直す
+- [x] **Step 1:** README（起動の手順、OIPの使い方、`.env`）と、CLAUDE.md の「言語・ビルド・テスト」を直す
 - [ ] **Step 2:** `softplc-io-sim` のPRがマージされたら、サブモジュールをマージ後の版にし、受け入れ試験をやり直す
 - [ ] **Step 3:** 別の担当による全体のレビュー（`/quality-review` の観点を含む）を受け、直す
 - [ ] **Step 4:** 台帳のR1、R2の書き直しを提案する。決めるのはユーザー

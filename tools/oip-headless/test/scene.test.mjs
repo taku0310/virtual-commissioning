@@ -110,3 +110,11 @@ test('信号の変化と、投入と排出が、起きた順に残る', () => {
   assert.deepEqual(names.slice(from).filter((n) => n !== 'spawned+'),
     [`${PRESENT}+`, `${PRESENT}-`, `${AT_STOPPER}+`, `${AT_STOPPER}-`, 'removed+'])
 })
+
+test('指令のオブジェクトを使い回しても、書き換えた値で動く', () => {
+  const shared = commands([])
+  for (let i = 0; i < HZ; i++) sim.step(shared)
+  Object.assign(shared, commands([RUN, STOP]))
+  for (let i = 0; i < 5 * HZ && !sim.sensors()[AT_STOPPER]; i++) sim.step(shared)
+  assert.ok(sim.sensors()[AT_STOPPER])
+})

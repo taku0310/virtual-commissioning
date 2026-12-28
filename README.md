@@ -2,13 +2,13 @@
 
 実機のリモートI/Oがなくても、PLCのプロジェクトを変えずに、順序とインターロックを3D設備で検証できる環境。設備メーカーの制御設計者が使う。
 
-**今は1段目「つなぐ」まで。** 仮想リモートI/Oと代役PLCがつながり、模擬設備を相手に試験用サイクルが動く。3D設備（OIP）は2段目で足す。設計は [1段目の設計書](docs/superpowers/specs/2026-12-28-vc-stage1-connect-design.md) にある。
+**今は2段目「動かす」まで。** 代役PLCの指令で、小型設備の3Dシーン（OIP）が試験用サイクルを続ける。異常の注入と記録は3段目で足す。設計は [1段目](docs/superpowers/specs/2026-12-28-vc-stage1-connect-design.md) と [2段目](docs/superpowers/specs/2026-12-28-vc-stage2-move-design.md) の設計書にある。
 
 | 部品 | 場所 | 役割 |
 |---|---|---|
 | [softplc-io-sim](https://github.com/taku0310/softplc-io-sim) | `parts/softplc-io-sim` | 仮想リモートI/O（NX-EIC202 の代わり） |
 | [soft-program-app](https://github.com/taku0310/soft-program-app) | `parts/soft-program-app` | 代役のソフトPLC |
-| Open Industry Project | 2段目で追加 | 3D設備のシミュレータ |
+| [Open Industry Project](https://github.com/Open-Industry-Project/Open-Industry-Project)（OIP） | `parts/oip` | 3D設備のシミュレータ。改造せず、版を固定して使う |
 
 ## 準備
 
@@ -42,7 +42,11 @@ Linux と Docker Compose が要る。仮想リモートI/O（192.168.250.1）と
    docker compose up -d --build
    ```
 
-4. つながったかを見る。`"devices":{"online":1,"total":1}` と出ればよい。
+4. 同じネットワークのWindows PCで、OIPのシーンを開いて再生する。手順は [デスクトップ版OIPの使い方](docs/oip-desktop.md) にある。
+
+   OIPからセンサーの値が届くまで、代役PLCはつながらない。OIPを使わず、パネルだけで入力を動かすときは、`.env` に `VRIO_INPUT_TIMEOUT_MS=0` と書いてから起動する。
+
+5. つながったかを見る。`"devices":{"online":1,"total":1}` と出ればよい。
 
    ```bash
    docker compose exec softplc softplc --status
@@ -78,12 +82,14 @@ docker compose up -d
 
 代役PLCは [小型設備](machines/small-line/) のプログラムを動かす。搬送、下降、保持、上昇、排出を繰り返し、運転できる間は緑ランプを点ける。
 
+OIPが止まる（センサー値の書き込みが1秒途切れる）と、仮想リモートI/OはPLCとの接続をやめる。PLCからは、リモートI/Oの電源が落ちたのと同じに見える。
+
 通信断、安全ドアの開、シリンダの上限と下限の同時ON、工程の時間切れのどれかで、全部の出力をOFFにして止まる。**原因をなくしてから、安全ドアを開けて閉めると復帰する。** 通信が戻っただけでは動き出さない。代役PLCを起動した直後は、つながってドアが閉まっていれば、操作なしで動き始める。異常で止まっているときに代役PLCを再起動した場合も同じである。
 
 わかっている制限:
 
 - 搬送の途中（在荷センサーを抜け、ストッパに着く前）で止まったときは、ワークを取り除いてから復帰させる。残したままだと、どのセンサーにも見えないので、緑ランプが点いたまま動かない。
-- 仮想リモートI/Oを再起動すると、センサー値がいったん全部0になる。代役PLCからはドアが開いて閉まったように見えるので、異常で止まっていても動き出すことがある。
+- `VRIO_INPUT_TIMEOUT_MS=0` のときに仮想リモートI/Oを再起動すると、センサー値がいったん全部0になる。代役PLCからはドアが開いて閉まったように見えるので、異常で止まっていても動き出すことがある。
 
 ## 信号を変えるとき
 
@@ -91,6 +97,12 @@ docker compose up -d
 
 ```bash
 python3 tools/gen_machine.py machines/small-line
+```
+
+OIPのシーンの番地も合わせる。部品の設定は `machines/small-line/oip/scene.json`、信号とのつながりは同じ場所の `signals.csv` にある。食い違いは次の検査が示す。
+
+```bash
+python3 tools/check_scene.py machines/small-line
 ```
 
 動かしている環境に反映するときは、コンテナを作り直す。`--force-recreate` がないと、仮想リモートI/Oに新しい割り付けが届かない。
@@ -113,7 +125,7 @@ python3 scripts/check.py
 
 `--quick` は速い検査だけ、引数なしは部品の単体テストと受け入れ試験まで動かす（CMake、C/C++ のコンパイラ、Docker が要る）。
 
-受け入れ試験だけを動かすとき（AT-01〜03と、模擬設備での20サイクル）:
+受け入れ試験だけを動かすとき（AT-01〜05と、起動の順番。OIPは画面なしで動く）:
 
 ```bash
 bash tests/acceptance/run.sh

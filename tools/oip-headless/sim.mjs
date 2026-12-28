@@ -43,7 +43,8 @@ export function openSim(oip) {
     tags,
     events,
     step(commands) {
-      world.setBehaviorInputTags(commands)
+      // OIPは、前と同じオブジェクトなら中身を見ずに「変化なし」とするので、写しを渡す。
+      world.setBehaviorInputTags({ ...commands })
       world.step()
       steps++
       read()

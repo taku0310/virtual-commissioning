@@ -48,7 +48,7 @@
 
 ## 言語・ビルド・テスト
 
-- 言語 / フレームワーク: Python 3.12（道具と試験）、C11（試験用PLCプログラム）、Docker Compose（起動）
+- 言語 / フレームワーク: Python 3.12（道具と試験）、C11（試験用PLCプログラム）、Node.js 24（画面なしのOIP。コンテナの中で動く）、Docker Compose（起動）
 - ビルド: `git submodule update --init --recursive` のあと、CMake（`parts/soft-program-app`）
 - テスト: `python3 scripts/check.py`（QUICK + FULL。先に `python3 -m pip install -r requirements-dev.txt`）
 - lint: `python3 -m ruff check .`（設定は `ruff.toml`）
@@ -61,4 +61,5 @@
 - 部品のリポジトリに、特定の設備の信号名や番地を入れない。
 - `generated/` は自動生成。手で編集しない。
 - 仮想リモートI/Oと実機を同時につながない（IPアドレスが重複する）。工場LANにはつながない（パネルとModbusに認証がない）。
+- `parts/oip` は版を固定し、改造しない。版を上げたら、受け入れ試験とデスクトップ版の確認をやり直す。
 - 有償ソフトを使わない。GPLv3のソフトを組み込まない。
