@@ -51,6 +51,8 @@ FULL: list[list[str]] = [
     ["cmake", "-S", "parts/soft-program-app", "-B", "build/soft-program-app", "-DSOFTPLC_WERROR=ON"],
     ["cmake", "--build", "build/soft-program-app", "-j4"],
     ["ctest", "--test-dir", "build/soft-program-app", "--output-on-failure"],
+    # Builds the images and runs AT-01 to AT-03 and the 20 cycles. Needs Docker.
+    ["bash", "tests/acceptance/run.sh"],
 ]
 
 EMPTY_MESSAGE = (
