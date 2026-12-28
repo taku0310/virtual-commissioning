@@ -42,7 +42,7 @@ Linux と Docker Compose が要る。仮想リモートI/O（192.168.250.1）と
    docker compose up -d --build
    ```
 
-4. 同じネットワークのWindows PCで、OIPのシーンを開いて再生する。手順は [デスクトップ版OIPの使い方](docs/oip-desktop.md) にある。
+4. 同じネットワークのWindows PCで、OIPのシーンを開いて実行する。手順は [デスクトップ版OIPの使い方](docs/oip-desktop.md) にある。
 
    OIPからセンサーの値が届くまで、代役PLCはつながらない。OIPを使わず、パネルだけで入力を動かすときは、`.env` に `VRIO_INPUT_TIMEOUT_MS=0` と書いてから起動する。
 

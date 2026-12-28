@@ -50,7 +50,9 @@ function runRealtime(sim, link) {
 async function sceneMode() {
   const oip = await loadOip(process.env.OIP_PROJECT)
   const sim = openSim(oip)
-  const link = await openLink(oip, sim.tags, target)
+  // つなぐ前に1コマ進める。最初に全部0を書くと、PLCには、ドアが開いて閉まったように見える。
+  sim.step({})
+  const link = await openLink(oip, sim.tags, target, sim.sensors())
   const maxLag = runRealtime(sim, link)
   return {
     link,

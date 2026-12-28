@@ -73,8 +73,8 @@ class Stack:
     def down(self) -> None:
         self._run("down", "-v", "--remove-orphans", "-t", "2")
 
-    def kill(self, service: str) -> None:
-        self._run("kill", service)
+    def kill(self, *services: str) -> None:
+        self._run("kill", *services)
 
     def start(self, service: str) -> None:
         self._run("start", service)

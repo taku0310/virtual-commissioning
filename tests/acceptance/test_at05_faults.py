@@ -57,15 +57,16 @@ def test_stuck_stopper_eye(sim, oip, measure):
 
 
 def test_io_stopped(sim, oip_stack, measure):
-    for service in IO_SERVICES:
-        oip_stack.kill(service)
-    t = wait_until(lambda: sim.commands_on() == [], 1.5, "OIPの指令が全部OFF")
-    measure(f"停止の指示が済んでから、指令が全部OFFになるまで {t * 1000:.0f} ms")
+    t0 = time.monotonic()  # 止める前から測るので、本当の時間より短くは出ない
+    oip_stack.kill(*IO_SERVICES)
+    wait_until(lambda: sim.commands_on() == [], 1.5, "OIPの指令が全部OFF")
+    t = time.monotonic() - t0
+    measure(f"停止の指示から、指令が全部OFFになるまで {t * 1000:.0f} ms")
+    assert t <= 1.5
 
 
 def test_io_restarted(sim, oip_stack):
-    for service in IO_SERVICES:
-        oip_stack.kill(service)
+    oip_stack.kill(*IO_SERVICES)
     for service in IO_SERVICES:
         oip_stack.start(service)
     wait_reconnected(oip_stack, sim)
