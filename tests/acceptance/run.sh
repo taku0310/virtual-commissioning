@@ -25,9 +25,6 @@ fi
 created_network=
 cleanup() {
   local rc=$?
-  if [ "$rc" -ne 0 ]; then
-    docker compose logs --no-color --tail 200 || true
-  fi
   docker compose down -v --remove-orphans || true
   if [ -n "$created_network" ]; then
     docker network rm "$VRIO_NETWORK" >/dev/null || true

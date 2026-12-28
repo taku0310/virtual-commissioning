@@ -67,6 +67,10 @@ class Stack:
     def down(self) -> None:
         self._run("down", "-v", "--remove-orphans", "-t", "2")
 
+    def logs(self) -> str:
+        """全コンテナのログの終わりの部分。down() のあとでは取れない。"""
+        return self._compose("logs", "--no-color", "--tail", "200").stdout
+
     def kill(self, service: str) -> None:
         self._run("kill", service)
 

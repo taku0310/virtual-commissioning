@@ -69,7 +69,7 @@ docker compose stop eic202-line1-service eic202-line1-adapter
 仮想に戻すときは、実機をネットワークから外してから起動する。
 
 ```bash
-docker compose up -d
+docker compose up -d eic202-line1-adapter eic202-line1-service
 ```
 
 入れ替えた直後につながらないときは、古いMACアドレスが残っていることがある。対処は [部品の文書の「ARP キャッシュについて」](parts/softplc-io-sim/docs/switching.md#arp-キャッシュについて) にある（その文書の起動と停止のコマンドは部品を単独で使うときのもので、ここでは使わない）。
@@ -83,6 +83,7 @@ docker compose up -d
 わかっている制限:
 
 - 搬送の途中（在荷センサーを抜け、ストッパに着く前）で止まったときは、ワークを取り除いてから復帰させる。残したままだと、どのセンサーにも見えないので、緑ランプが点いたまま動かない。
+- 次のワークが、前のワークの処理中に在荷センサーを通り過ぎても覚えているが、覚えるのは1個分だけである。2個以上続けて通り過ぎると、2個目からは搬送しないことがある。
 - 仮想リモートI/Oを再起動すると、センサー値がいったん全部0になる。代役PLCからはドアが開いて閉まったように見えるので、異常で止まっていても動き出すことがある。
 
 ## 信号を変えるとき
@@ -95,9 +96,19 @@ python3 tools/gen_machine.py machines/small-line
 
 動かしている環境に反映するときは、コンテナを作り直す。`--force-recreate` がないと、仮想リモートI/Oに新しい割り付けが届かない。
 
+代役PLCを使っているとき:
+
 ```bash
 docker compose up -d --build --force-recreate
 ```
+
+自社のソフトPLCを使っているとき（代役PLCを起動しない）:
+
+```bash
+docker compose up -d --build --force-recreate eic202-line1-adapter eic202-line1-service
+```
+
+実機のリモートI/Oをつないでいる間は、どちらも実行しない。同じIPアドレスの仮想リモートI/Oが起動してしまう。
 
 割り付け（Modbusのアドレス、レジスタ、OIPのアドレス）は [modbus_map.md](machines/small-line/generated/eic202-line1/modbus_map.md) にある。
 
