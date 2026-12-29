@@ -55,13 +55,32 @@ async function staysOff() {
   }
 }
 
+const pageLog = [] // 画面のプログラムが出した警告と誤り。失敗したときに表示する
+let shown = null // 今の画面
+
+/** 失敗したときの画面の様子を、CIの記録に残す。 */
+async function describePage() {
+  console.error(`画面の記録（終わりの40件）:\n${pageLog.slice(-40).join('\n')}`)
+  if (!shown || shown.isClosed()) return
+  const look = shown.evaluate(() => ({
+    hooks: Object.keys(window.__oip ?? {}),
+    project: window.__oip?.store?.getState().projectName,
+    gpu: !!navigator.gpu,
+    text: document.body.innerText.slice(0, 1500),
+  }))
+  console.error('画面の状態:', await Promise.race([look, sleep(5000).then(() => '5秒たっても答えない')]).catch((e) => e.message))
+}
+
 async function openOip(context) {
   const page = await context.newPage()
+  shown = page
+  page.on('console', (m) => ['error', 'warning'].includes(m.type()) && pageLog.push(m.text().slice(0, 300)))
+  page.on('crash', () => pageLog.push('画面が落ちた'))
   page.on('dialog', (d) => {
     console.error(`画面の警告: ${d.message()}`)
     process.exit(1)
   })
-  page.on('pageerror', (e) => console.error(`画面の誤り: ${e.message}`))
+  page.on('pageerror', (e) => pageLog.push(`画面の誤り: ${e.message}`))
   await page.goto(OIP_URL, { waitUntil: 'domcontentloaded' })
   await page.waitForSelector('html[data-vc-ready]', { state: 'attached', timeout: 60_000 })
   return page
@@ -138,7 +157,8 @@ async function main() {
   console.log('合格')
 }
 
-main().catch((e) => {
+main().catch(async (e) => {
   console.error(e)
+  await describePage()
   process.exit(1)
 })
