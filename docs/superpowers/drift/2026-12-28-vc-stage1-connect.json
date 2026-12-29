@@ -2,8 +2,8 @@
   "version": 1,
   "spec": "docs/superpowers/specs/2026-12-28-vc-stage1-connect-design.md",
   "plan": "docs/superpowers/plans/2026-12-28-vc-stage1-connect.md",
-  "checkedAt": "2026-12-29T09:04:47Z",
-  "commit": "41ee4493878c15fae634718e6c5a1059ae1eeb30",
+  "checkedAt": "2026-12-29T09:12:04Z",
+  "commit": "66a6a4e619f92b37f74c6233ffa1e4463c7bb455",
   "files": [
     "compose.yml",
     "machines/small-line/io_list",
