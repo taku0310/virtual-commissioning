@@ -5,7 +5,7 @@
 const assert = require('node:assert/strict')
 const { spawn } = require('node:child_process')
 const { mkdtempSync, rmSync } = require('node:fs')
-const { tmpdir } = require('node:os')
+const { networkInterfaces, tmpdir } = require('node:os')
 const { join } = require('node:path')
 
 const { chromium } = require('playwright')
@@ -21,6 +21,7 @@ const STAY_OFF_S = 4
 const SETTLE_LIMIT_S = 40
 const DOOR_LIMIT_S = 5
 const DEBUG_PORT = 9333
+const NETWORK_QUIET_S = 5
 // GPUのない機械でWebGPUを使うための指定
 const GPU_ARGS = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan', '--use-vulkan=swiftshader',
   '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
@@ -59,6 +60,20 @@ async function staysOff() {
     assert.ok(performance.now() < limit, `${SETTLE_LIMIT_S}秒たっても、PLCとの接続が落ち着かない`)
     await sleep(POLL_MS)
   }
+}
+
+/** PCのネットワークの構成が、NETWORK_QUIET_S 秒続けて変わらなくなるまで待つ。
+ * コンテナの起動の直後は変わり続け、その間に開くと、Chromeが読み込みを ERR_NETWORK_CHANGED で打ち切る。 */
+async function networkSettles() {
+  const look = () => JSON.stringify(networkInterfaces())
+  let before = look()
+  let since = performance.now()
+  await until(() => {
+    const now = look()
+    if (now !== before) since = performance.now()
+    before = now
+    return seconds(since) >= NETWORK_QUIET_S
+  }, 40, 'ネットワークの構成が落ち着く')
 }
 
 const pageLog = [] // 画面のプログラムが出した警告と誤り。失敗したときに表示する
@@ -182,6 +197,7 @@ async function hiddenTab() {
 }
 
 async function main() {
+  await networkSettles()
   const browser = await chromium.launch({ channel: 'chromium', args: GPU_ARGS })
   const context = await browser.newContext({ viewport: { width: 1400, height: 850 }, locale: 'ja-JP' })
   await otherBrowser(browser)
