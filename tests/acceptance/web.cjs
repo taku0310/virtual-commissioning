@@ -20,6 +20,7 @@ const POLL_MS = 50
 const STAY_OFF_S = 4
 const SETTLE_LIMIT_S = 40
 const DOOR_LIMIT_S = 5
+const RESET_TURNS = 3
 const DEBUG_PORT = 9333
 const NETWORK_QUIET_S = 5
 // GPUのない機械でWebGPUを使うための指定
@@ -148,14 +149,26 @@ async function otherBrowser(browser) {
   await context.close()
 }
 
-/** 実行し、ドアを開け閉めするまで動かないことと、開け閉めで運転に戻ることを確かめる。 */
+/** 実行し、ドアを開け閉めするまで動かないことと、開け閉めで運転に戻ることを確かめる。
+ * GPUのない機械では、画面を開いて数秒たってからも1秒ほど固まることがある。開け閉めと重なって接続が切れたら、
+ * PLCは設計どおり数えないので、やり直す。切れていないのに動かなければ、不合格にする。 */
 async function runAndReset(page, when) {
   await run(page)
   await until(async () => (await panel()).connected, 30, `${when}の接続`)
-  await staysOff()
-  await setDoor(page, false)
-  await setDoor(page, true)
-  await until(has('Y_CONV_RUN'), 10, `${when}の、ドアの開け閉めでの運転`)
+  for (let turn = 1; turn <= RESET_TURNS; turn++) {
+    await staysOff()
+    await setDoor(page, false)
+    await setDoor(page, true)
+    let lost = false
+    await until(async () => {
+      const { on, connected } = await panel()
+      lost = !connected
+      return lost || on.includes('Y_CONV_RUN')
+    }, 10, `${when}の、ドアの開け閉めでの運転`)
+    if (!lost) return
+    console.log(`${when}: ドアの操作中に接続が切れたので、やり直す（${turn}回目）`)
+  }
+  assert.fail(`${when}: ドアを操作するたびに、接続が切れる`)
 }
 
 /** 画面が本当に隠れているか。隠れると、Chromeは描画の合図を出さない。 */
