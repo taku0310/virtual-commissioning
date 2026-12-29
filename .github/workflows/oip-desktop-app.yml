@@ -8,6 +8,7 @@ on:
     paths:
       - .github/workflows/oip-desktop-app.yml
       - tools/mac_app_helpers.py
+      - tools/oip-mac/**
       - parts/oip
 
 permissions:
@@ -37,8 +38,13 @@ jobs:
       - name: 依存する部品を入れる
         run: npm ci --no-audit --no-fund
 
+      # OIPのMac版は、子アプリにChromiumの保護（サンドボックス）をかける処理を呼ばず、子アプリが落ち続ける。
+      # parts/oip は改造せず、実行ファイルにこの処理をつないで作る。
       - name: デスクトップ版を作る
-        run: npm run native:build
+        run: |
+          clang -c -O2 -Wall -Werror -o "$RUNNER_TEMP/sandbox_init.o" ../../tools/oip-mac/sandbox_init.c
+          export CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS="-C link-arg=$RUNNER_TEMP/sandbox_init.o"
+          npm run native:build
 
       - name: arm64であることと、署名が壊れていないことを確かめる
         run: |
@@ -51,7 +57,7 @@ jobs:
       - name: Chromiumが探す名前の子アプリを足す
         run: python3 ../../tools/mac_app_helpers.py "$APP"
 
-      # 子アプリが起動しないと、Chromiumは数秒であきらめて落ちる。20秒動き続ければ合格とする。
+      # 20秒動き続け、子アプリが起動に失敗したり落ちたりした記録がなければ合格とする。
       - name: 起動して、落ちないことを確かめる
         run: |
           "$APP/Contents/MacOS/oip-native" > "$RUNNER_TEMP/oip.log" 2>&1 &
@@ -61,7 +67,7 @@ jobs:
           kill "$pid" 2>/dev/null || true
           cat "$RUNNER_TEMP/oip.log"
           test "$alive" = yes
-          ! grep -E "Sandbox setup failed|launch failed|TS_LAUNCH_FAILED" "$RUNNER_TEMP/oip.log"
+          ! grep -E "Sandbox setup failed|launch failed|exited unexpectedly|service crashed|editor page stopped|cannot start the sandbox" "$RUNNER_TEMP/oip.log"
 
       # Macのアプリは中にリンクと実行権限を持つので、ditto でまとめる。
       - name: まとめる

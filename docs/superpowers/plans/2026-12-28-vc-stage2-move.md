@@ -193,10 +193,10 @@
 ### Task 6: デスクトップ版（設計書 9）
 
 **Files:**
-- Create: `.github/workflows/oip-desktop-app.yml`、`docs/oip-desktop.md`、`docs/test-records/at04-desktop.md`、`tools/mac_app_helpers.py`、`tests/machine/test_mac_app_helpers.py`
+- Create: `.github/workflows/oip-desktop-app.yml`、`docs/oip-desktop.md`、`docs/test-records/at04-desktop.md`、`tools/mac_app_helpers.py`、`tests/machine/test_mac_app_helpers.py`、`tools/oip-mac/sandbox_init.c`
 
 - [x] **Step 1:** `oip-desktop-app.yml` を書く。`macos-15`（arm64）、Node 24、`parts/oip` で `npm ci`、`npm run native:build`。実行ファイルがarm64で、署名が壊れていないことを確かめ、`ditto` でまとめる。手動の起動と、このファイルか `parts/oip` の変更で動く。権限は `contents: read` だけ、秘密の値は使わない。成果物は90日残す
-  - **追加（2026-12-29）:** できたアプリは、Macで起動直後に落ちた。OIPが付ける子アプリの名前（`Open Industry Project Helper`）が、Chromiumが探す名前（`oip-native Helper`）と違うためである。`parts/oip` は改造せず、`mac_app_helpers.py` で正しい名前の写しを足す。作ったあとに20秒起動し、落ちないことも確かめる
+  - **追加（2026-12-29）:** できたアプリは、Macで起動直後に落ちた。OIPが付ける子アプリの名前（`Open Industry Project Helper`）が、Chromiumが探す名前（`oip-native Helper`）と違うためである。`parts/oip` は改造せず、`mac_app_helpers.py` で正しい名前の写しを足す。OIPは子アプリに保護（サンドボックス）もかけず、子アプリが落ち続けるので、`sandbox_init.c` を実行ファイルにつないで補う。作ったあとに20秒起動し、落ちないことも確かめる
 - [ ] **Step 2:** `oip-desktop-app.yml` の実行が成功し、`oip-macos-arm64` の成果物ができる
 - [x] **Step 3:** 手順書を書く。入手、公証がないアプリの開き方、プロジェクトの開き方、接続先（OIPがPLCに読みに行く方式、Mac 1台なら `127.0.0.1` と `1502`、設備のネットワークなら `192.168.250.1` と `502`、先頭の番地は入出力とも0。この設定はプロジェクトに保存されない）、9章の確認項目、一時停止を使わないこと、止まったときの直し方
 - [x] **Step 4:** 記録の用紙に、確認項目と記入欄を書く。結果は空欄で「未実施」とする。コミット
