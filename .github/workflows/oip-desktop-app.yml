@@ -1,12 +1,13 @@
 name: oip-desktop-app
 
 # デスクトップ版OIPの、Appleシリコン（M1以降）のMac用アプリを parts/oip から作る。使い方は docs/oip-desktop.md。
-# 手動の起動は、このファイルが main に入るまで使えない。そのため、このファイルか parts/oip の変更でも動かす。
+# 手動の起動は、このファイルが main に入るまで使えない。そのため、このファイル、道具、parts/oip の変更でも動かす。
 on:
   workflow_dispatch:
   push:
     paths:
       - .github/workflows/oip-desktop-app.yml
+      - tools/mac_app_helpers.py
       - parts/oip
 
 permissions:
@@ -45,6 +46,22 @@ jobs:
           # アプリ全体には署名がない（公式も同じ）。実行ファイルだけを取り出して調べる。
           cp "$APP/Contents/MacOS/oip-native" "$RUNNER_TEMP/"
           codesign --verify --verbose "$RUNNER_TEMP/oip-native"
+
+      # OIPが付ける子アプリの名前は、Chromiumが探す名前と違う。足さないと、起動直後に落ちる。
+      - name: Chromiumが探す名前の子アプリを足す
+        run: python3 ../../tools/mac_app_helpers.py "$APP"
+
+      # 子アプリが起動しないと、Chromiumは数秒であきらめて落ちる。20秒動き続ければ合格とする。
+      - name: 起動して、落ちないことを確かめる
+        run: |
+          "$APP/Contents/MacOS/oip-native" > "$RUNNER_TEMP/oip.log" 2>&1 &
+          pid=$!
+          sleep 20
+          alive=yes; kill -0 "$pid" 2>/dev/null || alive=no
+          kill "$pid" 2>/dev/null || true
+          cat "$RUNNER_TEMP/oip.log"
+          test "$alive" = yes
+          ! grep -E "Sandbox setup failed|launch failed|TS_LAUNCH_FAILED" "$RUNNER_TEMP/oip.log"
 
       # Macのアプリは中にリンクと実行権限を持つので、ditto でまとめる。
       - name: まとめる
