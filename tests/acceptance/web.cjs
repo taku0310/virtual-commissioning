@@ -13,6 +13,8 @@ const SHOTS = process.env.WEB_SHOTS
 const CYCLE_LIMIT_S = 12 // 1サイクルは約7秒
 const POLL_MS = 50
 const STAY_OFF_S = 4
+const SETTLE_LIMIT_S = 40
+const DOOR_LIMIT_S = 5
 // GPUのない機械でWebGPUを使うための指定
 const GPU_ARGS = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan', '--use-vulkan=swiftshader',
   '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
@@ -38,10 +40,17 @@ async function until(done, limitS, what) {
 const has = (name) => async () => (await panel()).on.includes(name)
 const allOff = async () => (await panel()).outputs.length === 0
 
+/** 続けて STAY_OFF_S 秒つながり、その間も出力がOFFのままであること。
+ * GPUのない機械では、画面を開いた直後の描画でセンサー値の書き込みが途切れ、つなぎ直すことがある。
+ * 切れている間のドアの開け閉めをPLCは数えないので、落ち着いてから操作する。 */
 async function staysOff() {
-  const since = performance.now()
+  let since = performance.now()
+  const limit = since + SETTLE_LIMIT_S * 1000
   while (seconds(since) < STAY_OFF_S) {
-    assert.ok(await allOff(), 'ドアを開け閉めしていないのに動き出した')
+    const { connected, outputs } = await panel()
+    assert.deepEqual(outputs, [], 'ドアを開け閉めしていないのに動き出した')
+    if (!connected) since = performance.now()
+    assert.ok(performance.now() < limit, `${SETTLE_LIMIT_S}秒たっても、PLCとの接続が落ち着かない`)
     await sleep(POLL_MS)
   }
 }
@@ -63,9 +72,10 @@ const run = (page) => button(page, ':not(.pause):not(.stop)').first().click()
 const shoot = async (page, name) => SHOTS && (await page.screenshot({ path: join(SHOTS, `${name}.png`) }))
 const projectName = (page) => page.evaluate(() => window.__oip.store.getState().projectName ?? '')
 
-async function toggleDoor(page) {
+async function setDoor(page, closed) {
   await page.getByText('安全ドア', { exact: true }).first().click()
   await page.keyboard.press('c')
+  await until(async () => (await has('S_DOOR_CLOSED')()) === closed, DOOR_LIMIT_S, `ドアが${closed ? '閉まる' : '開く'}`)
 }
 
 /** 下降端が n 回ONになるまで待つ。 */
@@ -97,22 +107,21 @@ async function main() {
   console.log(`${CYCLES}サイクル ${(await countCycles(CYCLES)).toFixed(1)} 秒`)
   await shoot(page, 'running')
 
-  await toggleDoor(page)
+  await setDoor(page, false)
   console.log(`ドア開から停止まで ${(await until(allOff, 2, 'ドア開での停止')).toFixed(2)} 秒`)
   await staysOff()
-  await toggleDoor(page)
+  await setDoor(page, true)
   await until(has('Y_LAMP_GREEN'), 5, 'ドアの開け閉めでの復帰')
 
   // 異常で止めてから、すぐに実行し直す（シーンは、ドアが閉まった始めの状態に戻る）
-  await toggleDoor(page)
+  await setDoor(page, false)
   await until(allOff, 2, 'ドア開での停止')
   await button(page, '.stop').click()
   await run(page)
   await until(async () => (await panel()).connected, 30, '実行し直したあとの接続')
   await staysOff()
-  await toggleDoor(page)
-  await sleep(1000)
-  await toggleDoor(page)
+  await setDoor(page, false)
+  await setDoor(page, true)
   await until(has('Y_CONV_RUN'), 10, '実行し直したあとの、ドアの開け閉めでの運転')
 
   await page.close()
@@ -122,9 +131,8 @@ async function main() {
   await run(page)
   await until(async () => (await panel()).connected, 30, '開き直したあとの接続')
   await staysOff()
-  await toggleDoor(page)
-  await sleep(1000)
-  await toggleDoor(page)
+  await setDoor(page, false)
+  await setDoor(page, true)
   await until(has('Y_CONV_RUN'), 10, '開き直したあとの、ドアの開け閉めでの運転')
   await browser.close()
   console.log('合格')
