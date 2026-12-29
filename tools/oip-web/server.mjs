@@ -14,7 +14,9 @@ import { WebSocketServer } from 'ws'
 
 const { pagesHost } = createRequire(import.meta.url)('../../parts/oip/scripts/lib/pagesHost.cjs')
 
-const PAGE_SCRIPT = readFileSync(new URL('./page/page.js', import.meta.url))
+const SCRIPTS = Object.fromEntries(
+  ['page.js', 'pulse.js'].map((name) => [`/vc/${name}`, readFileSync(new URL(`./page/${name}`, import.meta.url))]),
+)
 const ENTRY = '/app/?hook' // hook: 画面のプログラムが、OIPの操作の口（window.__oip）を使うため
 const ENTRIES = { '/': ENTRY, '/reset': `${ENTRY}&reset` } // reset: リポジトリのシーンを開き直す
 const LOCAL_NAMES = ['127.0.0.1', 'localhost']
@@ -77,7 +79,10 @@ export async function startServer({ dist, project, target, port, bind = '127.0.0
   async function answer(path) {
     const reply = (type, body) => ({ status: 200, headers: { 'Content-Type': type, 'Cache-Control': 'no-store' }, body })
     if (ENTRIES[path]) return { status: 302, headers: { Location: ENTRIES[path] }, body: '' }
-    if (path === '/vc/page.js') return reply('text/javascript', PAGE_SCRIPT)
+    if (SCRIPTS[path]) {
+      const { status, headers, body } = reply('text/javascript', SCRIPTS[path])
+      return { status, headers: { ...headers, 'Cross-Origin-Embedder-Policy': 'require-corp' }, body } // OIPの画面が、ワーカーに求める
+    }
     if (path === '/vc/project') return reply('application/json', JSON.stringify({ target, ...(await readProject(project)) }))
     // OIPのサービスワーカーは画面をブラウザに残すので、版を替えても古い画面が出る。
     if (path === '/sw.js') return { status: 404, headers: {}, body: '' }

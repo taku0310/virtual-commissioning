@@ -1,10 +1,11 @@
 // OIPの画面の最初に読み込む。デスクトップ版だけが持つ通信の口（window.oipPlcIo）を、中継につないで用意し、
-// 小型設備のプロジェクトと接続先を、操作なしで開く。
+// 小型設備のプロジェクトと接続先を、操作なしで開く。タブが隠れても、計算と通信を続けさせる。
 ;(() => {
   const PAGE_ID = crypto.randomUUID()
   const REVISION_KEY = 'vc/project-revision'
   const PROJECT_DIR = 'project'
   const POLL_MS = 100
+  const PULSE_MS = 5
 
   const params = new URLSearchParams(location.search)
   const reset = params.has('reset')
@@ -15,6 +16,72 @@
   }
 
   const project = fetch('/vc/project').then((r) => (r.ok ? r.json() : Promise.reject(new Error(`/vc/project: ${r.status}`))))
+
+  /** 隠れた画面のタイマーは、Chromeが1秒に1回（5分たつと1分に1回）に遅らせる。センサー値の書き込みが
+   * 途切れてPLCとの接続が切れるので、隠れている間は、遅らされないワーカーの合図で、時間の来たものを動かす。 */
+  function keepTimers(isHidden) {
+    const native = {
+      setTimeout: window.setTimeout.bind(window),
+      setInterval: window.setInterval.bind(window),
+      clear: window.clearTimeout.bind(window),
+    }
+    const waiting = new Map() // 番号 → { due, every, call }
+    let pulsing = false
+
+    const fire = (id) => {
+      const timer = waiting.get(id)
+      if (!timer) return
+      if (timer.every === null) {
+        waiting.delete(id)
+        native.clear(id)
+      } else {
+        timer.due = performance.now() + timer.every
+      }
+      timer.call()
+    }
+    const wrap = (start, repeats) => (callback, ms, ...args) => {
+      if (typeof callback !== 'function') return start(callback, ms, ...args)
+      const wait = Math.max(0, Number(ms) || 0)
+      // 隠れている間の繰り返しは合図のほうで動かす。両方で動かすと、回数が増える。
+      const id = start(() => (repeats && pulsing ? undefined : fire(id)), wait)
+      waiting.set(id, { due: performance.now() + wait, every: repeats ? wait : null, call: () => callback(...args) })
+      return id
+    }
+    window.setTimeout = wrap(native.setTimeout, false)
+    window.setInterval = wrap(native.setInterval, true)
+    window.clearTimeout = window.clearInterval = (id) => {
+      waiting.delete(id)
+      native.clear(id)
+    }
+
+    const pulse = new Worker('/vc/pulse.js')
+    pulse.onmessage = () => {
+      if (!pulsing) return
+      const now = performance.now()
+      const due = [...waiting].filter(([, timer]) => timer.due <= now).sort(([, a], [, b]) => a.due - b.due)
+      for (const [id] of due) {
+        try {
+          fire(id)
+        } catch (e) {
+          reportError(e) // 1つの誤りで、ほかを止めない
+        }
+      }
+    }
+    const follow = () => {
+      pulsing = isHidden()
+      pulse.postMessage(pulsing ? PULSE_MS : 0)
+    }
+    document.addEventListener('visibilitychange', follow)
+    follow()
+  }
+
+  /** OIPは、画面が隠れると計算を止める。いつも見えていると答えて、続けさせる。 */
+  function keepRunning() {
+    const state = Object.getOwnPropertyDescriptor(Document.prototype, 'visibilityState').get
+    keepTimers(() => state.call(document) === 'hidden')
+    Object.defineProperty(document, 'visibilityState', { get: () => 'visible' })
+    Object.defineProperty(document, 'hidden', { get: () => false })
+  }
 
   /** OIPの PlcIoHost（parts/oip/src/editor/links/externalPlcStatus.ts）のうち、PLCにつなぎに行く分。 */
   function plcHost() {
@@ -101,6 +168,7 @@
     document.documentElement.dataset.vcReady = 'true' // 試験が待つ印
   }
 
+  keepRunning()
   window.oipPlcIo = plcHost()
   openProject().catch((e) => alert(`小型設備を開けない: ${e.message}`))
 })()

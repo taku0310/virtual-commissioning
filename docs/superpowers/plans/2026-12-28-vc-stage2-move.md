@@ -197,7 +197,7 @@
 - **変更（2026-12-29）:** デスクトップ版をやめた。Mac用アプリを作る仕組み（ワークフロー、子アプリの名前と保護を補う道具、アプリの手順書）は消した。
 
 **Files:**
-- Create: `tools/oip-web/`（`server.mjs`、`page/page.js`、`test/server.test.mjs`、`package.json`、`package-lock.json`、`Dockerfile`、`Dockerfile.dockerignore`）、`compose.oip.yml`、`tests/acceptance/web.cjs`、`tests/acceptance/package.json`、`tests/acceptance/package-lock.json`、`docs/oip-web.md`、`docs/test-records/at04-web.md`
+- Create: `tools/oip-web/`（`server.mjs`、`page/page.js`、`page/pulse.js`、`test/server.test.mjs`、`package.json`、`package-lock.json`、`Dockerfile`、`Dockerfile.dockerignore`）、`compose.oip.yml`、`tests/acceptance/web.cjs`、`tests/acceptance/package.json`、`tests/acceptance/package-lock.json`、`docs/oip-web.md`、`docs/test-records/at04-web.md`
 - Modify: `.gitignore`、`CLAUDE.md`
 
 **Interfaces:**
@@ -207,6 +207,7 @@
 - [x] **Step 2:** `server.mjs` を書き、試験が合格
 - [x] **Step 3:** `page.js` を書く。`window.oipPlcIo` を中継につなぎ、小型設備を開き、接続先を設定する。中身が前と同じなら開き直さない
 - [x] **Step 4:** `web.cjs` を書き、ブラウザの操作で、20サイクル、ドア、画面を閉じる、開き直すの全部が合格
+- [x] **Step 4b（2026-12-29に追加）:** 画面が隠れても運転を続ける。`web.cjs` でOIPのタブを別のタブで隠し、5サイクル続くことを確かめる
 - [x] **Step 5:** 手順書と、記録の用紙を書く。結果は空欄で「未実施」とする
 - [ ] **Step 6（ユーザー）:** M1 MacのChromeで確認し、結果を伝える。それを記録に書く
 

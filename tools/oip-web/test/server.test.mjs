@@ -163,3 +163,10 @@ test('よそのサイトからの接続は断る', async () => {
   }
   assert.equal(plc.opened(), 0)
 })
+
+test('隠れている間の合図のワーカーを、OIPの画面から起動できるヘッダーで配る', async () => {
+  const worker = await get('/vc/pulse.js')
+  assert.equal(worker.status, 200)
+  assert.match(worker.headers['content-type'], /javascript/)
+  assert.equal(worker.headers['cross-origin-embedder-policy'], 'require-corp')
+})

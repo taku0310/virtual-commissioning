@@ -1,7 +1,11 @@
 // ブラウザ版のOIPを、人と同じ操作で動かす試験。mac.sh が、全部を起動してから呼ぶ。
 //   WEB_CYCLES  続けるサイクル数（既定 20）
+//   WEB_HIDDEN_CYCLES  画面を隠したまま続けるサイクル数（既定 5）
 //   WEB_SHOTS   画面の画像を置くフォルダ（無ければ残さない）
 const assert = require('node:assert/strict')
+const { spawn } = require('node:child_process')
+const { mkdtempSync, rmSync } = require('node:fs')
+const { tmpdir } = require('node:os')
 const { join } = require('node:path')
 
 const { chromium } = require('playwright')
@@ -9,12 +13,14 @@ const { chromium } = require('playwright')
 const OIP_URL = 'http://127.0.0.1:8081/'
 const PANEL_STATE = 'http://127.0.0.1:8080/api/state'
 const CYCLES = Number(process.env.WEB_CYCLES ?? 20)
+const HIDDEN_CYCLES = Number(process.env.WEB_HIDDEN_CYCLES ?? 5)
 const SHOTS = process.env.WEB_SHOTS
 const CYCLE_LIMIT_S = 12 // 1サイクルは約7秒
 const POLL_MS = 50
 const STAY_OFF_S = 4
 const SETTLE_LIMIT_S = 40
 const DOOR_LIMIT_S = 5
+const DEBUG_PORT = 9333
 // GPUのない機械でWebGPUを使うための指定
 const GPU_ARGS = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan', '--use-vulkan=swiftshader',
   '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
@@ -112,6 +118,54 @@ async function countCycles(n) {
   return seconds(since)
 }
 
+/** 実行し、ドアを開け閉めするまで動かないことと、開け閉めで運転に戻ることを確かめる。 */
+async function runAndReset(page, when) {
+  await run(page)
+  await until(async () => (await panel()).connected, 30, `${when}の接続`)
+  await staysOff()
+  await setDoor(page, false)
+  await setDoor(page, true)
+  await until(has('Y_CONV_RUN'), 10, `${when}の、ドアの開け閉めでの運転`)
+}
+
+/** 画面が本当に隠れているか。隠れると、Chromeは描画の合図を出さない。 */
+async function isDrawn(url) {
+  const expression = `Promise.race([new Promise((r) => requestAnimationFrame(() => r(true))),
+    new Promise((r) => setTimeout(r, 1500, false))])`
+  const ws = new WebSocket(url)
+  await new Promise((resolve, reject) => Object.assign(ws, { onopen: resolve, onerror: reject }))
+  const answer = new Promise((resolve) => (ws.onmessage = ({ data }) => resolve(JSON.parse(data).result.result.value)))
+  ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }))
+  return answer.finally(() => ws.close())
+}
+
+/** OIPのタブを別のタブで隠しても、運転が続くこと。
+ * Playwrightはつないでいる間、隠れたタブも見えているように扱う。Chromeを自分で起動し、隠す前にPlaywrightを切り離す。 */
+async function hiddenTab() {
+  const profile = mkdtempSync(join(tmpdir(), 'vc-chrome-'))
+  // 隠れて5分たつと、タイマーは1分に1回になる。その5分を10秒に縮める。
+  const args = ['--headless=new', '--no-sandbox', '--no-first-run', '--lang=ja', '--window-size=1400,950', `--user-data-dir=${profile}`,
+    `--remote-debugging-port=${DEBUG_PORT}`, ...GPU_ARGS, '--enable-features=Vulkan,IntensiveWakeUpThrottling:grace_period_seconds/10']
+  const chrome = spawn(chromium.executablePath(), [...args, 'about:blank'], { stdio: 'ignore' })
+  const debug = (path, options) => fetch(`http://127.0.0.1:${DEBUG_PORT}${path}`, options)
+  try {
+    await until(() => debug('/json/version').then(() => true, () => false), 20, 'Chromeの起動')
+    const browser = await chromium.connectOverCDP(`http://127.0.0.1:${DEBUG_PORT}`)
+    await runAndReset(await openOip(browser.contexts()[0]), '隠す前')
+    await browser.close() // 切り離すだけで、Chromeは動き続ける
+
+    const oip = (await (await debug('/json')).json()).find((t) => t.type === 'page' && t.url.startsWith(OIP_URL))
+    await debug('/json/new?about:blank', { method: 'PUT' })
+    await until(async () => !(await isDrawn(oip.webSocketDebuggerUrl)), 10, 'OIPのタブが隠れる')
+    console.log(`タブを隠して${HIDDEN_CYCLES}サイクル ${(await countCycles(HIDDEN_CYCLES)).toFixed(1)} 秒`)
+  } finally {
+    const gone = new Promise((r) => chrome.once('exit', r))
+    chrome.kill()
+    await gone
+    rmSync(profile, { recursive: true, force: true, maxRetries: 5 })
+  }
+}
+
 async function main() {
   const browser = await chromium.launch({ channel: 'chromium', args: GPU_ARGS })
   const context = await browser.newContext({ viewport: { width: 1400, height: 850 }, locale: 'ja-JP' })
@@ -136,24 +190,17 @@ async function main() {
   await setDoor(page, false)
   await until(allOff, 2, 'ドア開での停止')
   await button(page, '.stop').click()
-  await run(page)
-  await until(async () => (await panel()).connected, 30, '実行し直したあとの接続')
-  await staysOff()
-  await setDoor(page, false)
-  await setDoor(page, true)
-  await until(has('Y_CONV_RUN'), 10, '実行し直したあとの、ドアの開け閉めでの運転')
+  await runAndReset(page, '実行し直したあと')
 
   await page.close()
   console.log(`画面を閉じてから停止まで ${(await until(allOff, 2, '画面を閉じたときの停止')).toFixed(2)} 秒`)
 
   page = await openOip(context)
-  await run(page)
-  await until(async () => (await panel()).connected, 30, '開き直したあとの接続')
-  await staysOff()
-  await setDoor(page, false)
-  await setDoor(page, true)
-  await until(has('Y_CONV_RUN'), 10, '開き直したあとの、ドアの開け閉めでの運転')
+  await runAndReset(page, '開き直したあと')
   await browser.close()
+
+  await until(allOff, 2, '画面を閉じたときの停止')
+  await hiddenTab()
   console.log('合格')
 }
 
