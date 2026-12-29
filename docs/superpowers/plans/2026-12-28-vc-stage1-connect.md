@@ -112,7 +112,7 @@
 
 ### Task 4: soft-program-app の、外からプログラムを渡す口
 
-**Files:** Create `include/softplc/user_program.h`、`examples/demo_register.c`、`tests/program_dir/CMakeLists.txt`、`tests/program_dir/probe.c` ／ Modify `src/app/softplc_main.c`、`CMakeLists.txt`、`docker/Dockerfile.softplc`、`README.md`（Writing a program の節）、`.github/workflows/ci.yml`
+**Files:** Create `include/softplc/user_program.h`、`examples/demo_register.c`、`tests/program_dir/{probe.c,signal.h}`、`tests/program_dir_check.sh` ／ Modify `src/app/softplc_main.c`、`CMakeLists.txt`、`docker/Dockerfile.softplc`、`README.md`（Writing a program の節）、`.github/workflows/ci.yml`
 
 **Interfaces:**
 - Produces: `plc_status_t softplc_register_programs(plc_runtime_t *rt);`。CMakeの `SOFTPLC_PROGRAM_DIR`（既定は `examples`。直下の `*.c` を全部組み込む。そのフォルダをヘッダの検索先には足さない。同じ名前のヘッダが、本体のビルドを壊すのを防ぐため）。Dockerの名前付きビルドコンテキスト `program`（既定は `examples` の中身）
@@ -220,7 +220,7 @@ void line_run(line_t *l, const line_in_t *in, line_out_t *out, PLC_TIME dt);
 
 ### Task 8: 受け入れ試験 AT-01〜03
 
-**Files:** Create `tests/acceptance/oip_client.py`、`test_at01_connection.py`、`test_at02_points.py`、`test_at03_outputs_off.py`
+**Files:** Create `tests/acceptance/oip_client.py`、`test_at01_connection.py`、`test_at02_points.py`、`test_at03_idle.py`、`test_at03_plc_killed.py`
 
 **Interfaces:**
 - Consumes: Task 7 の `Stack`、`vrio_scanner.scanner.Scanner`（`forward_open()`、`set_output()`、`set_run()`、`wait_input()`）
