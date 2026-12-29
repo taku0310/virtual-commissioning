@@ -115,7 +115,7 @@
 **Files:** Create `include/softplc/user_program.h`、`examples/demo_register.c`、`tests/program_dir/CMakeLists.txt`、`tests/program_dir/probe.c` ／ Modify `src/app/softplc_main.c`、`CMakeLists.txt`、`docker/Dockerfile.softplc`、`README.md`（Writing a program の節）、`.github/workflows/ci.yml`
 
 **Interfaces:**
-- Produces: `plc_status_t softplc_register_programs(plc_runtime_t *rt);`。CMakeの `SOFTPLC_PROGRAM_DIR`（既定は `examples`。直下の `*.c` を全部組み込み、そのフォルダをincludeに足す）。Dockerの名前付きビルドコンテキスト `program`（既定は `examples` の中身）
+- Produces: `plc_status_t softplc_register_programs(plc_runtime_t *rt);`。CMakeの `SOFTPLC_PROGRAM_DIR`（既定は `examples`。直下の `*.c` を全部組み込む。そのフォルダをヘッダの検索先には足さない。同じ名前のヘッダが、本体のビルドを壊すのを防ぐため）。Dockerの名前付きビルドコンテキスト `program`（既定は `examples` の中身）
 
 - [x] **Step 1: 失敗する検査を書く。** `probe.c` は `softplc_register_programs` を定義し、最初のスキャンで標準エラーに `probe program running` を1行書くPOUを登録する。CIと同じ次のコマンドで確かめる
 
@@ -168,11 +168,11 @@ SOFTPLC_ADAPTERS=loopback SOFTPLC_MAX_SCANS=5 ./build-probe/softplc 2>&1 | grep 
 typedef enum { LINE_WAIT, LINE_CONVEY, LINE_LOWER, LINE_HOLD, LINE_RAISE, LINE_EJECT, LINE_FAULT } line_step_t;
 typedef struct { bool online, work_present, work_at_stopper, cyl_up, cyl_down, estop_ok, door_closed; } line_in_t;
 typedef struct { bool conv_run, cyl_down, stopper, lamp_green; } line_out_t;
-typedef struct { line_step_t step; PLC_TIME in_step; PLC_TIME clear_for; bool was_online; bool door_opened; } line_t; /* 0で初期化 */
+typedef struct { line_step_t step; PLC_TIME in_step; PLC_TIME clear_for; PLC_TIME not_up_for; bool was_present; bool follower; bool was_online; bool door_opened; } line_t; /* 0で初期化 */
 void line_run(line_t *l, const line_in_t *in, line_out_t *out, PLC_TIME dt);
 ```
 
-工程、出力、制限時間、停止条件、復帰は設計書6章のとおり。数値は搬送10秒、下降3秒、保持0.5秒、上昇3秒、排出10秒、排出の確認0.5秒。異常のとき、ドアが開いたことを `door_opened` に覚え、そのあと閉まったスキャンで原因が1つも残っていなければ `LINE_WAIT` に戻る。原因が残っていれば `door_opened` を消し、もう一度の開け閉めを求める。
+工程、出力、制限時間、停止条件、復帰は設計書6章のとおり。数値は搬送10秒、下降3.2秒（はじめの0.2秒は、コンベアが止まるのを待って下降の指令を出さない）、保持0.5秒、上昇3秒、排出10秒、排出の確認0.5秒。待機に制限時間はないが、シリンダ上限が3秒続けてOFFなら異常にする。搬送と排出の間に在荷センサーを通り過ぎた次のワークを、1個分だけ `follower` に覚え、待機に戻ったらすぐ搬送する。異常になったら忘れる。異常のとき、ドアが開いたことを `door_opened` に覚え、そのあと閉まったスキャンで原因が1つも残っていなければ `LINE_WAIT` に戻る。原因が残っていれば `door_opened` を消し、もう一度の開け閉めを求める。
 
 - [x] **Step 1: 失敗するテストを書く**（`test_line.c`。`dt` は10 ms。時間は `dt` を足して進め、実時間は待たない）
 
@@ -182,6 +182,10 @@ void line_run(line_t *l, const line_in_t *in, line_out_t *out, PLC_TIME dt);
 | `test_hold_time` | HOLD は490 msでは続き、500 msで RAISE へ移る |
 | `test_eject_needs_continuous_clear` | 排出中、検出が400 ms消えて1スキャン戻り、また消える → 戻ったあと500 msたつまで WAIT にならない |
 | `test_conveyor_needs_cyl_up` | CONVEY 中に `cyl_up` が消える → `conv_run` が false |
+| `test_lowering_waits_for_conveyor_to_stop` | LOWER に入って200 msたつまで `cyl_down` の指令が出ない |
+| `test_work_arriving_during_eject`、`test_work_arriving_during_convey` | 運転中に次のワークが通り過ぎる → 待機に戻ったあと、在荷がOFFでも CONVEY へ移る |
+| `test_fault_forgets_work_behind` | 覚えたあとに異常になり、復帰する → WAIT のまま |
+| `test_wait_faults_when_cylinder_not_up` | WAIT で `cyl_up=false` が2990 msでは続き、3000 msで FAULT |
 | `test_timeouts` | CONVEY、LOWER、RAISE、EJECT が、制限時間の1スキャン前では続き、制限時間で FAULT になり、全出力が false |
 | `test_stop_causes_same_scan` | 通信断、非常停止、ドア開、上限と下限の同時ON のそれぞれで、同じスキャンに FAULT になり、全出力が false |
 | `test_waits_before_first_connection` | 0で初期化し `online=false` を100回 → FAULT にならず、全出力が false。`online=true` で WAIT、緑ランプON |
@@ -250,7 +254,7 @@ void line_run(line_t *l, const line_in_t *in, line_out_t *out, PLC_TIME dt);
 - [x] **Step 2:** 実装して合格させる
 - [x] **Step 3: 受け入れ試験を書く**
   - `test_20_cycles`: 180秒以内に `completed == 20`。1サイクルごとの `events` が20回とも `["S_WORK_PRESENT+", "S_WORK_PRESENT-", "S_WORK_STOPPER+", "S_CYL_UP-", "S_CYL_DOWN+", "S_CYL_DOWN-", "S_CYL_UP+", "S_WORK_STOPPER-"]`
-  - `test_stuck_sensor_stops_line`: 運転中にパネルのAPIで `S_CYL_DOWN` をOFFに強制 → 下降から3秒の制限のあと、1秒以内に出力が全部0。強制を外しただけでは0のまま。ドアを開けて閉めると、次のサイクルが終わる
+  - `test_stuck_sensor_stops_line`: 運転中にパネルのAPIで `S_CYL_DOWN` をOFFに強制 → 下降の工程に入ってから3.2秒の制限のあと、1秒以内に出力が全部0。強制を外しただけでは0のまま。ドアを開けて閉めると、次のサイクルが終わる
 - [x] **Step 4:** `bash tests/acceptance/run.sh` → 全件合格
 - [x] **Step 5:** コミット `模擬設備で20サイクルの連続運転を試す`
 
