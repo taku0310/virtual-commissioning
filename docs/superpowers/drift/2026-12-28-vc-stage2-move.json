@@ -2,8 +2,8 @@
   "version": 1,
   "spec": "docs/superpowers/specs/2026-12-28-vc-stage2-move-design.md",
   "plan": "docs/superpowers/plans/2026-12-28-vc-stage2-move.md",
-  "checkedAt": "2026-12-29T11:24:29Z",
-  "commit": "75cf000c61da2a692c617aa9401f8a8b51797372",
+  "checkedAt": "2026-12-29T13:27:55Z",
+  "commit": "b0ab2ec006a43e8a5181405c2c9592784f6d4046",
   "files": [
     "compose.yml",
     "compose.mac.yml",
