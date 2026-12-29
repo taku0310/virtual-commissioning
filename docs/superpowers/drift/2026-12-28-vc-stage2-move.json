@@ -2,8 +2,8 @@
   "version": 1,
   "spec": "docs/superpowers/specs/2026-12-28-vc-stage2-move-design.md",
   "plan": "docs/superpowers/plans/2026-12-28-vc-stage2-move.md",
-  "checkedAt": "2026-12-29T05:02:02Z",
-  "commit": "6567535d4922720ea48240db4b10fe5c545f6cba",
+  "checkedAt": "2026-12-29T05:51:06Z",
+  "commit": "73739cd1a8a430e3bc2f8429281e48c4173e1a01",
   "files": [
     "compose.yml",
     "compose.mac.yml",
@@ -11,18 +11,18 @@
     "machines/small-line/oip",
     "machines/small-line/vrio.env",
     "tools/oip-headless",
+    "tools/oip-web",
+    "compose.oip.yml",
     "tools/check_scene.py",
     "tests/acceptance",
-    "docs/oip-desktop.md",
+    "docs/oip-web.md",
     ".github/workflows/at04-repeat.yml",
-    ".github/workflows/oip-desktop-app.yml",
     "parts/softplc-io-sim",
     "parts/oip"
   ],
   "drifts": [],
   "unchecked": [
-    "デスクトップ版OIPでの動き（Mac用アプリがまだできていない）",
-    "実際のMacのDockerでの動き",
-    "受け入れ試験は今回は動かしていない（コードと、GitHub Actionsの結果を見た）"
+    "実際のMacのDockerとChromeでの動き",
+    "画面なしのOIPの受け入れ試験は今回は動かしていない（コードと、GitHub Actionsの結果を見た）"
   ]
 }
