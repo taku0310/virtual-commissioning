@@ -180,7 +180,7 @@
 - [x] **Step 3: 起動の順番。** `test_oip_started_last`: 先に起動した5秒間、PLCの `online` は0。OIPを起動すると30秒以内にコンベアが動く。`test_oip_started_first`: OIPだけ先に起動して5秒 → `connected` は `false` で動き続け、残りを起動すると30秒以内にコンベアが動く
 - [x] **Step 4:** 試験が本物を見ていることを確かめる。設定を0にすると `test_oip_stopped` が失敗することを1回見て、戻す
 - [x] **Step 5:** `at04-repeat.yml`: 手動の起動と、このファイルの変更で動き、AT-04を5回続けて行う。手動の起動は `main` に入るまで使えないため、変更でも動くようにする
-- [ ] **Step 6:** `python3 scripts/check.py` が終了コード0。コミットして、新しい下書きPR（PR #1 のマージ後）に送る。CIの `check` が15分以内、`at04-repeat` が5回とも合格
+- [x] **Step 6:** `python3 scripts/check.py` が終了コード0。コミットして、新しい下書きPR（PR #1 のマージ後）に送る。CIの `check` が15分以内、`at04-repeat` が5回とも合格
 
 ### Task 6: デスクトップ版（設計書 9）
 
