@@ -2,8 +2,8 @@
   "version": 1,
   "spec": "docs/superpowers/specs/2026-12-28-vc-stage1-connect-design.md",
   "plan": "docs/superpowers/plans/2026-12-28-vc-stage1-connect.md",
-  "checkedAt": "2026-12-29T03:43:00Z",
-  "commit": "dd5429dcc5d1abb222cd88c8a47e6f4985044357",
+  "checkedAt": "2026-12-29T04:29:52Z",
+  "commit": "91c47b935fb80e1a02fd36dc799f5d4ce526cd3f",
   "files": [
     "compose.yml",
     "machines/small-line/io_list",
@@ -19,80 +19,7 @@
     "tests/acceptance/test_cycles.py",
     "parts/soft-program-app"
   ],
-  "drifts": [
-    {
-      "id": "D1",
-      "between": "spec-plan",
-      "title": "シリンダの下降は、設計と実装ではコンベア停止から0.2秒待って始め、制限は3.2秒。プランでは待ちがなく、制限は3秒",
-      "evidence": [
-        {
-          "side": "spec",
-          "path": "docs/superpowers/specs/2026-12-28-vc-stage1-connect-design.md",
-          "line": 120,
-          "quote": "0.2秒後からシリンダ下降 ON | 下限 ON | 3.2秒"
-        },
-        {
-          "side": "plan",
-          "path": "docs/superpowers/plans/2026-12-28-vc-stage1-connect.md",
-          "line": 175,
-          "quote": "数値は搬送10秒、下降3秒、保持0.5秒"
-        },
-        {
-          "side": "impl",
-          "path": "machines/small-line/plc/line.c",
-          "line": 8,
-          "quote": "#define STOP_TIME    PLC_TIME_MS(200)"
-        }
-      ],
-      "suggestion": "プランの Task 6 の数値と、Task 9 の固着の試験の説明を、0.2秒の待ちと3.2秒に直す"
-    },
-    {
-      "id": "D2",
-      "between": "spec-plan",
-      "title": "待機中の動き2つ（通り過ぎた次のワークを1個覚える、上限が3秒OFFなら異常）が、設計と実装にはあるが、プランにはない",
-      "evidence": [
-        {
-          "side": "spec",
-          "path": "docs/superpowers/specs/2026-12-28-vc-stage1-connect-design.md",
-          "line": 118,
-          "quote": "1個分だけ覚え、異常で忘れる"
-        },
-        {
-          "side": "plan",
-          "path": "docs/superpowers/plans/2026-12-28-vc-stage1-connect.md",
-          "line": 171,
-          "quote": "typedef struct { line_step_t step; PLC_TIME in_step; PLC_TIME clear_for; bool was_online; bool door_opened; } line_t;"
-        },
-        {
-          "side": "impl",
-          "path": "machines/small-line/plc/line.h",
-          "line": 41,
-          "quote": "待機中、シリンダ上限がOFFの時間"
-        }
-      ],
-      "suggestion": "プランの Task 6 の line_t と試験の表に、この2つの動きを足す"
-    },
-    {
-      "id": "D3",
-      "between": "plan-impl",
-      "title": "PLCプログラムのフォルダを、プランではヘッダの検索先に足すが、実装ではわざと足さない",
-      "evidence": [
-        {
-          "side": "plan",
-          "path": "docs/superpowers/plans/2026-12-28-vc-stage1-connect.md",
-          "line": 118,
-          "quote": "そのフォルダをincludeに足す"
-        },
-        {
-          "side": "impl",
-          "path": "parts/soft-program-app/CMakeLists.txt",
-          "line": 129,
-          "quote": "The program directory is deliberately not an include path"
-        }
-      ],
-      "suggestion": "プランの Task 4 の Interfaces を「検索先には足さない」に直す（本体のヘッダとの取り違えを防ぐため）"
-    }
-  ],
+  "drifts": [],
   "unchecked": [
     "1時間の接続試験はやり直していない（記録は docs/test-records/at01.md）",
     "受け入れ試験は今回は動かしていない（コードと、GitHub Actionsの結果を見た）",

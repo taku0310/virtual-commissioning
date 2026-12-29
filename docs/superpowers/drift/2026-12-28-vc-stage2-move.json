@@ -2,8 +2,8 @@
   "version": 1,
   "spec": "docs/superpowers/specs/2026-12-28-vc-stage2-move-design.md",
   "plan": "docs/superpowers/plans/2026-12-28-vc-stage2-move.md",
-  "checkedAt": "2026-12-29T03:42:59Z",
-  "commit": "dd5429dcc5d1abb222cd88c8a47e6f4985044357",
+  "checkedAt": "2026-12-29T04:29:52Z",
+  "commit": "91c47b935fb80e1a02fd36dc799f5d4ce526cd3f",
   "files": [
     "compose.yml",
     "compose.mac.yml",
@@ -19,124 +19,7 @@
     "parts/softplc-io-sim",
     "parts/oip"
   ],
-  "drifts": [
-    {
-      "id": "D1",
-      "between": "spec-plan",
-      "title": "デスクトップ版OIPは、設計と実装ではMac用アプリ、プランの作業ではWindows用インストーラーのまま",
-      "evidence": [
-        {
-          "side": "spec",
-          "path": "docs/superpowers/specs/2026-12-28-vc-stage2-move-design.md",
-          "line": 116,
-          "quote": "Windows用インストーラーでなく、Mac用アプリ（arm64）を作る"
-        },
-        {
-          "side": "plan",
-          "path": "docs/superpowers/plans/2026-12-28-vc-stage2-move.md",
-          "line": 188,
-          "quote": "- Create: `.github/workflows/oip-installer.yml`"
-        },
-        {
-          "side": "plan",
-          "path": "docs/superpowers/plans/2026-12-28-vc-stage2-move.md",
-          "line": 194,
-          "quote": "Windows PCで確認し、結果を伝える"
-        },
-        {
-          "side": "impl",
-          "path": ".github/workflows/oip-desktop-app.yml",
-          "line": 21,
-          "quote": "runs-on: macos-15"
-        }
-      ],
-      "suggestion": "プランの Task 6 の Files と Step 1、3、5、冒頭の Tech Stack とファイル表を、Mac用に直す"
-    },
-    {
-      "id": "D2",
-      "between": "spec-plan",
-      "title": "書き込みが始まってからPLCをつなぐまで、設計と実装では0.5秒続くのを待つが、プランの試験では1回の書き込みでつなぐ",
-      "evidence": [
-        {
-          "side": "spec",
-          "path": "docs/superpowers/specs/2026-12-28-vc-stage2-move-design.md",
-          "line": 96,
-          "quote": "書き込みが0.5秒続くまで、PLCとの接続を許さない"
-        },
-        {
-          "side": "plan",
-          "path": "docs/superpowers/plans/2026-12-28-vc-stage2-move.md",
-          "line": 104,
-          "quote": "同じ5では false、6で true"
-        },
-        {
-          "side": "plan",
-          "path": "docs/superpowers/plans/2026-12-28-vc-stage2-move.md",
-          "line": 111,
-          "quote": "1回書くと開ける"
-        },
-        {
-          "side": "impl",
-          "path": "parts/softplc-io-sim/adapter/app/vrio_link.h",
-          "line": 15,
-          "quote": "#define VRIO_LINK_SETTLE_MS 500u"
-        }
-      ],
-      "suggestion": "プランの Task 2 の Step 2 と Step 6 の期待値を、0.5秒続いたらつながる、に直す"
-    },
-    {
-      "id": "D3",
-      "between": "spec-plan",
-      "title": "センサー値を書く相手が通信を閉じると、設計と実装ではすぐPLCを切るが、プランには書き込みが途切れたときの判定しかない",
-      "evidence": [
-        {
-          "side": "spec",
-          "path": "docs/superpowers/specs/2026-12-28-vc-stage2-move-design.md",
-          "line": 97,
-          "quote": "1秒を待たずにPLCとの接続を切る"
-        },
-        {
-          "side": "plan",
-          "path": "docs/superpowers/plans/2026-12-28-vc-stage2-move.md",
-          "line": 94,
-          "quote": "bool vrio_link_update(VrioLink *, uint32_t count, uint64_t now_ms)"
-        },
-        {
-          "side": "impl",
-          "path": "parts/softplc-io-sim/adapter/app/vrio_link.h",
-          "line": 29,
-          "quote": "bool vrio_link_update(VrioLink *, uint32_t count, uint32_t disconnects, uint64_t now_ms);"
-        }
-      ],
-      "suggestion": "プランの Task 2 に、切断の回数（writer_disconnects）と、すぐ切る動きの試験を足す"
-    },
-    {
-      "id": "D4",
-      "between": "spec-plan",
-      "title": "Mac 1台で全部を動かす構成が、設計と実装にはあるが、プランにはない（接続先は設備のネットワークだけ）",
-      "evidence": [
-        {
-          "side": "spec",
-          "path": "docs/superpowers/specs/2026-12-28-vc-stage2-move-design.md",
-          "line": 117,
-          "quote": "仮想リモートI/Oと代役PLCも同じMacで動かす（ユーザーの決定）"
-        },
-        {
-          "side": "plan",
-          "path": "docs/superpowers/plans/2026-12-28-vc-stage2-move.md",
-          "line": 192,
-          "quote": "192.168.250.1、502、先頭の番地は入出力とも0"
-        },
-        {
-          "side": "impl",
-          "path": "compose.mac.yml",
-          "line": 6,
-          "quote": "\"127.0.0.1:1502:502\""
-        }
-      ],
-      "suggestion": "プランに、compose.mac.yml、mac.env、Mac用の試験（tests/acceptance/mac.sh）を作る Task を足す"
-    }
-  ],
+  "drifts": [],
   "unchecked": [
     "デスクトップ版OIPでの動き（Mac用アプリがまだできていない）",
     "実際のMacのDockerでの動き",
