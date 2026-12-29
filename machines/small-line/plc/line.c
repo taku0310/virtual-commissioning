@@ -5,6 +5,7 @@
 #define EJECT_LIMIT  PLC_TIME_MS(10000)
 #define HOLD_TIME    PLC_TIME_MS(500)
 #define CLEAR_TIME   PLC_TIME_MS(500)
+#define SEARCH_TIME  PLC_TIME_MS(5000) /* 在荷センサーからストッパまで運ぶ時間より長くする */
 #define STOP_TIME    PLC_TIME_MS(200) /* コンベアの指令をOFFにしてから、下げ始めるまで */
 
 static void enter(line_t *l, line_step_t step) {
@@ -26,6 +27,10 @@ static PLC_TIME step_limit(line_step_t step) {
     }
 }
 
+static bool moves_work(line_step_t step) {
+    return step == LINE_CONVEY || step == LINE_EJECT || step == LINE_SEARCH;
+}
+
 static bool stop_cause(const line_in_t *in) {
     return !in->online || !in->estop_ok || !in->door_closed || (in->cyl_up && in->cyl_down);
 }
@@ -39,7 +44,10 @@ static void run_fault(line_t *l, const line_in_t *in) {
         l->door_opened = true;
     } else if (l->door_opened) {
         if (stop_cause(in)) l->door_opened = false; /* 原因が残っている。もう一度開け閉めが要る */
-        else                enter(l, LINE_WAIT);
+        else {
+            enter(l, LINE_WAIT);
+            l->search = true;
+        }
     }
 }
 
@@ -51,11 +59,12 @@ static void watch_follower(line_t *l, const line_in_t *in) {
     l->was_present = in->work_present;
 }
 
-/* 待機の次の工程。ワークがストッパ位置に残っていれば、搬送を飛ばす。 */
-static line_step_t after_wait(const line_t *l, const line_in_t *in) {
-    if (!in->cyl_up)         return LINE_WAIT;
-    if (in->work_at_stopper) return LINE_LOWER;
-    return in->work_present || l->follower ? LINE_CONVEY : LINE_WAIT;
+/* 待機か探索の次の工程。ワークがストッパ位置に残っていれば、搬送を飛ばす。 */
+static line_step_t find_work(const line_t *l, const line_in_t *in) {
+    if (!in->cyl_up)                    return l->step;
+    if (in->work_at_stopper)            return LINE_LOWER;
+    if (in->work_present || l->follower) return LINE_CONVEY;
+    return l->search ? LINE_SEARCH : l->step;
 }
 
 /* 待機以外の工程が終わったか。 */
@@ -71,7 +80,11 @@ static bool step_done(const line_t *l, const line_in_t *in) {
 }
 
 static line_step_t next_step(const line_t *l, const line_in_t *in) {
-    if (l->step == LINE_WAIT) return after_wait(l, in);
+    if (l->step == LINE_WAIT) return find_work(l, in);
+    if (l->step == LINE_SEARCH) {
+        /* なければ異常にせず待つ。止まっている間に、人が取り除いたのかもしれない。 */
+        return l->in_step >= SEARCH_TIME ? LINE_WAIT : find_work(l, in);
+    }
     if (!step_done(l, in))    return l->step;
     return l->step == LINE_EJECT ? LINE_WAIT : (line_step_t)(l->step + 1);
 }
@@ -85,6 +98,7 @@ static void run_steps(line_t *l, const line_in_t *in, PLC_TIME dt) {
     const line_step_t next = next_step(l, in);
     if (next != l->step) {
         if (next == LINE_CONVEY) l->follower = false; /* これから運ぶ */
+        l->search = false;                            /* 探すのは、復帰のあと1回だけ */
         enter(l, next);
         return;
     }
@@ -108,7 +122,7 @@ void line_run(line_t *l, const line_in_t *in, line_out_t *out, PLC_TIME dt) {
         return;
     }
 
-    out->conv_run   = (l->step == LINE_CONVEY || l->step == LINE_EJECT) && in->cyl_up;
+    out->conv_run   = moves_work(l->step) && in->cyl_up;
     out->cyl_down   = (l->step == LINE_LOWER && l->in_step >= STOP_TIME) || l->step == LINE_HOLD;
     out->stopper    = l->step != LINE_EJECT;
     out->lamp_green = true;

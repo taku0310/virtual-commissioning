@@ -75,7 +75,9 @@
     follow()
   }
 
-  /** OIPは、画面が隠れると計算を止める。いつも見えていると答えて、続けさせる。 */
+  /** OIPは、画面が隠れると計算を止める。いつも見えていると答えて、続けさせる。
+   * Safariは隠れた画面のワーカーも止めるので、続けられない。見えていると答えると、OIPは計算が故障したと
+   * 判断して打ち切るので、Chromeの仲間（userAgentData がある）でだけ使う。 */
   function keepRunning() {
     const state = Object.getOwnPropertyDescriptor(Document.prototype, 'visibilityState').get
     keepTimers(() => state.call(document) === 'hidden')
@@ -168,7 +170,8 @@
     document.documentElement.dataset.vcReady = 'true' // 試験が待つ印
   }
 
-  keepRunning()
+  if (navigator.userAgentData) keepRunning()
+  else alert('このブラウザでは、画面が隠れると設備が止まります。Chromeで開いてください。')
   window.oipPlcIo = plcHost()
   openProject().catch((e) => alert(`小型設備を開けない: ${e.message}`))
 })()

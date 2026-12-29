@@ -8,6 +8,7 @@ from oip_sim import OipSim
 from stack import IO_HOST, IO_SERVICES, OIP_SERVICE, set_override, wait_until
 
 Y_CONV_RUN, Y_LAMP_GREEN = "%QX0.0", "%QX1.0"
+S_WORK_PRESENT, S_WORK_AT_STOPPER = "%IX0.0", "%IX0.1"
 # パネルのアドレス
 S_WORK_STOPPER, S_CYL_DOWN = 1, 3
 ALL_OFF = [0] * 4
@@ -75,9 +76,18 @@ def test_io_restarted(sim, oip_stack):
         assert_stays_off(oip)
     finally:
         oip.close()
-    # ワークはセンサーの間で止まっているので、復帰は運転でなく緑ランプで見る。
     open_and_close_door(sim)
     wait_until(lambda: Y_LAMP_GREEN in sim.commands_on(), 2, "ドアの開け閉めでの復帰")
+
+
+def test_door_opened_between_sensors(sim, measure):
+    """ワークがどのセンサーにも見えない所でドアを開けても、閉めれば続きから運ぶ。"""
+    passed = (S_WORK_PRESENT, False)
+    wait_until(lambda: passed in [(e["name"], e["value"]) for e in sim.events()], 5, "ワークが在荷センサーを抜ける", 0.02)
+    open_and_close_door(sim)
+    assert not [e for e in sim.events() if e["name"] == S_WORK_AT_STOPPER], "ドアが開く前に、ストッパ位置に着いた"
+    t = wait_until(lambda: sim.state()["removed"] == 1, 15, "残ったワークの排出", 0.1)
+    measure(f"ドアを閉めてから、残ったワークを排出するまで {t:.1f} 秒")
 
 
 def test_oip_stopped(sim, oip, oip_stack, measure):

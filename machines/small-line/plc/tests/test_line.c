@@ -115,13 +115,61 @@ static void test_work_arriving_during_convey(void) {
     scan(); CHECK_EQ_INT(g_l.step, LINE_CONVEY);
 }
 
-/* 異常で止まったら、ワークは人が取り除くかもしれないので、覚えていたことを捨てる。 */
+/* 異常で止まったら、ワークは人が取り除くかもしれないので、覚えていたことを捨てる。
+ * 復帰したら探し、なければ異常にせず待つ。 */
 static void test_fault_forgets_work_behind(void) {
     to_eject();
     g_in.work_present = true;  scan();
     g_in.work_present = false; g_in.work_at_stopper = false; scan();
     close_after_open(); CHECK_EQ_INT(g_l.step, LINE_WAIT);
-    scan_ms(1000);      CHECK_EQ_INT(g_l.step, LINE_WAIT);
+    scan();             CHECK_EQ_INT(g_l.step, LINE_SEARCH);
+    scan_ms(5000);      CHECK_EQ_INT(g_l.step, LINE_WAIT); CHECK_OUT(0, 0, 1, 1);
+    scan_ms(60000);     CHECK_EQ_INT(g_l.step, LINE_WAIT); /* 探すのは、復帰のあと1回だけ */
+}
+
+/* 2つのセンサーの間で止まったワークを、復帰したあと続きから運ぶ。 */
+static void test_search_finds_work_between_sensors(void) {
+    to_convey(); scan_ms(1000);
+    close_after_open(); CHECK_EQ_INT(g_l.step, LINE_WAIT); CHECK_EQ_INT(g_out.conv_run, 0);
+    scan();        CHECK_EQ_INT(g_l.step, LINE_SEARCH); CHECK_OUT(1, 0, 1, 1);
+    scan_ms(4980); CHECK_EQ_INT(g_l.step, LINE_SEARCH);
+    g_in.work_at_stopper = true; scan();
+    CHECK_EQ_INT(g_l.step, LINE_LOWER); CHECK_OUT(0, 0, 1, 1);
+}
+
+static void to_search(void) {
+    to_convey(); close_after_open(); scan(); CHECK_EQ_INT(g_l.step, LINE_SEARCH);
+}
+
+static void test_work_arriving_during_search(void) {
+    to_search();
+    g_in.work_present = true; scan();
+    CHECK_EQ_INT(g_l.step, LINE_CONVEY); CHECK_OUT(1, 0, 1, 1);
+}
+
+/* 見えるワークがあれば、探さずにそれを運ぶ。そのサイクルのあとにも探さない。 */
+static void test_no_search_when_work_is_visible(void) {
+    to_convey(); close_after_open();
+    g_in.work_present = true;  scan(); CHECK_EQ_INT(g_l.step, LINE_CONVEY);
+    g_in.work_present = false; g_in.work_at_stopper = true; scan();
+    g_in.cyl_up = false; g_in.cyl_down = true; scan_ms(520);
+    g_in.cyl_down = false; g_in.cyl_up = true; scan(); CHECK_EQ_INT(g_l.step, LINE_EJECT);
+    eject_done();
+    scan_ms(1000); CHECK_EQ_INT(g_l.step, LINE_WAIT);
+}
+
+static void test_no_search_without_a_fault(void) {
+    setup(); scan_ms(1000); CHECK_EQ_INT(g_l.step, LINE_WAIT); CHECK_EQ_INT(g_out.conv_run, 0);
+}
+
+static void test_search_keeps_the_interlocks(void) {
+    to_search(); g_in.door_closed = false; scan(); CHECK_FAULT();
+    to_search(); g_in.online = false;      scan(); CHECK_FAULT();
+    to_search(); g_in.cyl_up = false;      scan(); CHECK_EQ_INT(g_out.conv_run, 0);
+    /* シリンダが上がりきるまで、探し始めない。 */
+    to_convey(); g_in.cyl_up = false; close_after_open(); scan_ms(1000);
+    CHECK_EQ_INT(g_l.step, LINE_WAIT); CHECK_EQ_INT(g_out.conv_run, 0);
+    g_in.cyl_up = true; scan(); CHECK_EQ_INT(g_l.step, LINE_SEARCH);
 }
 
 static void check_timeout(void (*enter)(void), line_step_t step, int limit_ms) {
@@ -252,6 +300,11 @@ int main(void) {
     test_work_arriving_during_eject();
     test_work_arriving_during_convey();
     test_fault_forgets_work_behind();
+    test_search_finds_work_between_sensors();
+    test_work_arriving_during_search();
+    test_no_search_when_work_is_visible();
+    test_no_search_without_a_fault();
+    test_search_keeps_the_interlocks();
     test_timeouts();
     test_wait_has_no_timeout();
     test_wait_faults_when_cylinder_not_up();

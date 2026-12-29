@@ -165,14 +165,14 @@ SOFTPLC_ADAPTERS=loopback SOFTPLC_MAX_SCANS=5 ./build-probe/softplc 2>&1 | grep 
 - Produces:
 
 ```c
-typedef enum { LINE_WAIT, LINE_CONVEY, LINE_LOWER, LINE_HOLD, LINE_RAISE, LINE_EJECT, LINE_FAULT } line_step_t;
+typedef enum { LINE_WAIT, LINE_CONVEY, LINE_LOWER, LINE_HOLD, LINE_RAISE, LINE_EJECT, LINE_SEARCH, LINE_FAULT } line_step_t;
 typedef struct { bool online, work_present, work_at_stopper, cyl_up, cyl_down, estop_ok, door_closed; } line_in_t;
 typedef struct { bool conv_run, cyl_down, stopper, lamp_green; } line_out_t;
-typedef struct { line_step_t step; PLC_TIME in_step; PLC_TIME clear_for; PLC_TIME not_up_for; bool was_present; bool follower; bool was_online; bool door_opened; } line_t; /* 0で初期化 */
+typedef struct { line_step_t step; PLC_TIME in_step; PLC_TIME clear_for; PLC_TIME not_up_for; bool was_present; bool follower; bool search; bool was_online; bool door_opened; } line_t; /* 0で初期化 */
 void line_run(line_t *l, const line_in_t *in, line_out_t *out, PLC_TIME dt);
 ```
 
-工程、出力、制限時間、停止条件、復帰は設計書6章のとおり。数値は搬送10秒、下降3.2秒（はじめの0.2秒は、コンベアが止まるのを待って下降の指令を出さない）、保持0.5秒、上昇3秒、排出10秒、排出の確認0.5秒。待機に制限時間はないが、シリンダ上限が3秒続けてOFFなら異常にする。搬送と排出の間に在荷センサーを通り過ぎた次のワークを、1個分だけ `follower` に覚え、待機に戻ったらすぐ搬送する。異常になったら忘れる。異常のとき、ドアが開いたことを `door_opened` に覚え、そのあと閉まったスキャンで原因が1つも残っていなければ `LINE_WAIT` に戻る。原因が残っていれば `door_opened` を消し、もう一度の開け閉めを求める。
+工程、出力、制限時間、停止条件、復帰は設計書6章のとおり。数値は搬送10秒、下降3.2秒（はじめの0.2秒は、コンベアが止まるのを待って下降の指令を出さない）、保持0.5秒、上昇3秒、排出10秒、排出の確認0.5秒。待機に制限時間はないが、シリンダ上限が3秒続けてOFFなら異常にする。搬送と排出の間に在荷センサーを通り過ぎた次のワークを、1個分だけ `follower` に覚え、待機に戻ったらすぐ搬送する。異常になったら忘れる。復帰したとき、見えるワークがなければ SEARCH で5秒までコンベアを動かして探し、なければ WAIT に戻る（2026-12-29に追加）。異常のとき、ドアが開いたことを `door_opened` に覚え、そのあと閉まったスキャンで原因が1つも残っていなければ `LINE_WAIT` に戻る。原因が残っていれば `door_opened` を消し、もう一度の開け閉めを求める。
 
 - [x] **Step 1: 失敗するテストを書く**（`test_line.c`。`dt` は10 ms。時間は `dt` を足して進め、実時間は待たない）
 
@@ -184,7 +184,10 @@ void line_run(line_t *l, const line_in_t *in, line_out_t *out, PLC_TIME dt);
 | `test_conveyor_needs_cyl_up` | CONVEY 中に `cyl_up` が消える → `conv_run` が false |
 | `test_lowering_waits_for_conveyor_to_stop` | LOWER に入って200 msたつまで `cyl_down` の指令が出ない |
 | `test_work_arriving_during_eject`、`test_work_arriving_during_convey` | 運転中に次のワークが通り過ぎる → 待機に戻ったあと、在荷がOFFでも CONVEY へ移る |
-| `test_fault_forgets_work_behind` | 覚えたあとに異常になり、復帰する → WAIT のまま |
+| `test_fault_forgets_work_behind` | 覚えたあとに異常になり、復帰する → 探してもワークがなければ、5秒で WAIT に戻る |
+| `test_search_finds_work_between_sensors`、`test_work_arriving_during_search` | 復帰のとき、どのセンサーにも見えない → SEARCH でコンベアが動き、ストッパ位置で LOWER、在荷で CONVEY へ移る |
+| `test_no_search_when_work_is_visible`、`test_no_search_without_a_fault` | ワークが見えるときと、異常のあとでないとき → 探さない |
+| `test_search_keeps_the_interlocks` | SEARCH 中のドア開と通信断で FAULT。シリンダが上にないとコンベアが動かない |
 | `test_wait_faults_when_cylinder_not_up` | WAIT で `cyl_up=false` が2990 msでは続き、3000 msで FAULT |
 | `test_timeouts` | CONVEY、LOWER、RAISE、EJECT が、制限時間の1スキャン前では続き、制限時間で FAULT になり、全出力が false |
 | `test_stop_causes_same_scan` | 通信断、非常停止、ドア開、上限と下限の同時ON のそれぞれで、同じスキャンに FAULT になり、全出力が false |

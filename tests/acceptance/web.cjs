@@ -118,6 +118,21 @@ async function countCycles(n) {
   return seconds(since)
 }
 
+/** Chromeの仲間でないブラウザ（Safariなど）では、Chromeを案内し、隠れても続ける仕組みを使わないこと。 */
+async function otherBrowser(browser) {
+  const context = await browser.newContext()
+  await context.addInitScript(() => delete Navigator.prototype.userAgentData) // Safariにはない
+  const page = await context.newPage()
+  const notice = page.waitForEvent('dialog', { timeout: 20_000 })
+  const opened = page.goto(OIP_URL, { waitUntil: 'domcontentloaded' })
+  const dialog = await notice
+  assert.match(dialog.message(), /Chrome/)
+  await dialog.accept()
+  await opened
+  assert.equal(await page.evaluate(() => Object.hasOwn(document, 'visibilityState')), false)
+  await context.close()
+}
+
 /** 実行し、ドアを開け閉めするまで動かないことと、開け閉めで運転に戻ることを確かめる。 */
 async function runAndReset(page, when) {
   await run(page)
@@ -146,7 +161,7 @@ async function hiddenTab() {
   // 隠れて5分たつと、タイマーは1分に1回になる。その5分を10秒に縮める。
   const args = ['--headless=new', '--no-sandbox', '--no-first-run', '--lang=ja', '--window-size=1400,950', `--user-data-dir=${profile}`,
     `--remote-debugging-port=${DEBUG_PORT}`, ...GPU_ARGS, '--enable-features=Vulkan,IntensiveWakeUpThrottling:grace_period_seconds/10']
-  const chrome = spawn(chromium.executablePath(), [...args, 'about:blank'], { stdio: 'ignore' })
+  const chrome = spawn(chromium.executablePath(), [...args, 'about:blank'], { stdio: 'ignore', detached: true })
   const debug = (path, options) => fetch(`http://127.0.0.1:${DEBUG_PORT}${path}`, options)
   try {
     await until(() => debug('/json/version').then(() => true, () => false), 20, 'Chromeの起動')
@@ -160,15 +175,16 @@ async function hiddenTab() {
     console.log(`タブを隠して${HIDDEN_CYCLES}サイクル ${(await countCycles(HIDDEN_CYCLES)).toFixed(1)} 秒`)
   } finally {
     const gone = new Promise((r) => chrome.once('exit', r))
-    chrome.kill()
+    process.kill(-chrome.pid, 'SIGKILL') // 子のプロセスも一緒に止める。残ると、フォルダに書き続ける
     await gone
-    rmSync(profile, { recursive: true, force: true, maxRetries: 5 })
+    rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
   }
 }
 
 async function main() {
   const browser = await chromium.launch({ channel: 'chromium', args: GPU_ARGS })
   const context = await browser.newContext({ viewport: { width: 1400, height: 850 }, locale: 'ja-JP' })
+  await otherBrowser(browser)
   let page = await openOip(context)
   console.log(`開いた: ${await projectName(page)}`)
   await shoot(page, 'opened')
