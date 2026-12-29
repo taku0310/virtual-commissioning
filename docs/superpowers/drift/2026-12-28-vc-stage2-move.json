@@ -2,8 +2,8 @@
   "version": 1,
   "spec": "docs/superpowers/specs/2026-12-28-vc-stage2-move-design.md",
   "plan": "docs/superpowers/plans/2026-12-28-vc-stage2-move.md",
-  "checkedAt": "2026-12-29T09:56:59Z",
-  "commit": "97eb47a12ab38172455d8c48632a5450fcd07b10",
+  "checkedAt": "2026-12-29T11:24:29Z",
+  "commit": "75cf000c61da2a692c617aa9401f8a8b51797372",
   "files": [
     "compose.yml",
     "compose.mac.yml",
@@ -22,7 +22,6 @@
   ],
   "drifts": [],
   "unchecked": [
-    "実際のMacのDockerとChromeでの動き",
     "画面なしのOIPの受け入れ試験は今回は動かしていない（コードと、GitHub Actionsの結果を見た）"
   ]
 }
