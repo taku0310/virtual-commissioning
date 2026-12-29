@@ -94,7 +94,7 @@
 
 **Interfaces:**
 - Produces: 共有メモリ offset 180 の u32 `input_writes`。serviceが、受け付けたModbusの書き込み（FC5/15/16）1回ごとに+1する。パネルの操作は数えない。断った書き込みも数えない。`layout_version` は1のまま。
-- Produces: 共有メモリ offset 184 の u32 `writer_disconnects`。受け付けた書き込みを1回でもした相手が通信を閉じると、serviceが+1する。
+- Produces: 共有メモリ offset 184 の u32 `writer_disconnects`。書き続けていた相手（1つの接続で0.1秒以上書いた相手）が通信を閉じると、serviceが+1する。ほかの相手が書き続けているときと、service自身が終わるときは数えない。
 - Produces: `int vrio_link_parse_timeout(const char *text, uint32_t *ms)`（NULLと空は0。0〜3600000以外は-1）、`void vrio_link_init(VrioLink *, uint32_t timeout_ms, uint32_t count, uint32_t disconnects)`、`bool vrio_link_update(VrioLink *, uint32_t count, uint32_t disconnects, uint64_t now_ms)`（接続してよければ true）、`VRIO_LINK_SETTLE_MS` は500
 - Produces: パッチが呼ぶ `bool VrioAcceptsConnections(void)`（`vrio_app.c`）。false なら Forward Open に一般ステータス0x01、拡張ステータス0x0113を返す。
 - Produces: 生成するcomposeのadapterに `VRIO_INPUT_TIMEOUT_MS: "${VRIO_INPUT_TIMEOUT_MS:-0}"`
