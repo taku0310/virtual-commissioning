@@ -54,14 +54,15 @@ FULL: list[list[str]] = [
     ["ctest", "--test-dir", "build/soft-program-app", "--output-on-failure"],
     # Builds the images and runs the headless OIP tests and every acceptance test. Needs Docker.
     ["bash", "tests/acceptance/run.sh"],
-    # The one-Mac setup (mac.env): the same scene through the ports published on 127.0.0.1.
+    # The one-Mac setup (mac.env), driven through OIP's page in a browser. Needs Playwright's Chromium.
     ["bash", "tests/acceptance/mac.sh"],
 ]
 
 # Commands that need Linux: the soft PLC uses clock_nanosleep, and run.sh reaches the containers by
-# their own addresses, which Docker Desktop does not route. CI runs all of them, also on arm64.
+# their own addresses, which Docker Desktop does not route. mac.sh needs Playwright's Chromium with a
+# software GPU, which only CI sets up. CI runs all of them, also on arm64.
 LINUX_ONLY_PROGRAMS = ("cmake", "ctest")
-LINUX_ONLY = [["bash", "tests/acceptance/run.sh"]]
+LINUX_ONLY = [["bash", "tests/acceptance/run.sh"], ["bash", "tests/acceptance/mac.sh"]]
 
 EMPTY_MESSAGE = (
     "scripts/check.py の {slot} が空です。このプロジェクトのコマンド（{what}）を登録してください。"

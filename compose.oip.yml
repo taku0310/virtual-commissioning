@@ -1,0 +1,18 @@
+# OIPの画面（ブラウザ版）。このPCのブラウザで http://127.0.0.1:8081/ を開く。
+# Mac 1台で動かすときは、mac.env が重ねる。仮想リモートI/OがほかのPCにあるときは、これだけを動かす:
+#   docker compose -f compose.oip.yml up -d --build
+services:
+  oip-web:
+    image: vc-oip-web:latest
+    build:
+      context: .
+      dockerfile: tools/oip-web/Dockerfile
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      OIP_TARGET: "${OIP_TARGET:-192.168.250.1:502}"
+    volumes:
+      - ./machines/small-line/oip:/project:ro
+    ports:
+      - "127.0.0.1:8081:8081"  # ブラウザの3D表示は、127.0.0.1 か localhost で開いたときだけ使える

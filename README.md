@@ -42,9 +42,9 @@ M1以降のMac 1台で、仮想リモートI/O、代役PLC、OIPを全部動か�
    docker compose exec softplc softplc --status
    ```
 
-4. OIPのシーンを開いて実行する。手順は [デスクトップ版OIPの使い方](docs/oip-desktop.md) にある。
+4. Chromeで <http://127.0.0.1:8081/> を開き、緑の三角（実行）を押す。操作は [OIPの画面の使い方](docs/oip-web.md) にある。
 
-パネルは <http://127.0.0.1:8080> で開く。OIPは `127.0.0.1` のポート `1502` につなぐ。どちらもMac自身からしか使えない。
+パネルは <http://127.0.0.1:8080> で開く。OIPの画面もパネルも、Mac自身からしか開けない。
 
 止めるとき:
 
@@ -76,7 +76,7 @@ Linux と Docker Compose が要る。仮想リモートI/O（192.168.250.1）と
    docker compose up -d --build
    ```
 
-4. 同じネットワークのMac（M1以降）で、OIPのシーンを開いて実行する。つなぐ先は `192.168.250.1` のポート `502`。手順は [デスクトップ版OIPの使い方](docs/oip-desktop.md) にある。
+4. 同じネットワークのMacで、OIPの画面だけを起動し（`docker compose -f compose.oip.yml up -d --build`）、<http://127.0.0.1:8081/> を開いて実行する。操作は [OIPの画面の使い方](docs/oip-web.md) にある。
 
    OIPからセンサーの値が届くまで、代役PLCはつながらない。OIPを使わず、パネルだけで入力を動かすときは、`.env` に `VRIO_INPUT_TIMEOUT_MS=0` と書いてから起動する。
 
@@ -170,7 +170,9 @@ python3 scripts/check.py
 
 `--quick` は速い検査だけ、引数なしは部品の単体テストと受け入れ試験まで動かす（CMake、C/C++ のコンパイラ、Docker が要る）。
 
-Macでは、Linuxが要る検査（PLCのCのテストと `run.sh`）を飛ばし、飛ばしたものを表示する。飛ばした分はCIが確かめる。Mac 1台の構成だけを試すとき:
+Macでは、Linuxが要る検査（PLCのCのテスト、`run.sh`、`mac.sh`）を飛ばし、飛ばしたものを表示する。飛ばした分はCIが確かめる。
+
+Linuxで、Mac 1台の構成を、ブラウザの操作まで含めて試すとき（Playwright とそのChromiumが要る。入れ方は `.github/workflows/ci.yml` にある）:
 
 ```bash
 bash tests/acceptance/mac.sh

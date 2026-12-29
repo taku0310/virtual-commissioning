@@ -1,0 +1,9 @@
+{
+  "name": "vc-oip-web",
+  "private": true,
+  "type": "module",
+  "description": "OIPのブラウザ版を配り、仮想リモートI/Oへの通信を中継する",
+  "dependencies": {
+    "ws": "8.18.3"
+  }
+}

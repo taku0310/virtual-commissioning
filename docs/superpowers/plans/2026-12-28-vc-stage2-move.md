@@ -4,7 +4,7 @@
 
 **Goal:** 小型設備のOIPのシーンを代役PLCの指令で動かし、20サイクル、センサーの固着、途中の停止を、CIが画面なしで毎回確かめられるようにする。
 
-**Architecture:** OIPを固定した版でサブモジュールにし、そのままのコードを、画面なしのプログラム（Node.js、コンテナ）から読み込んで動かす。シーンと自作の部品は `machines/small-line/oip/` に1組だけ置き、CIとデスクトップ版の両方で使う。仮想リモートI/Oには、センサー値の書き込みが途切れたらPLCとの接続をやめる設定を足す。
+**Architecture:** OIPを固定した版でサブモジュールにし、そのままのコードを、画面なしのプログラム（Node.js、コンテナ）から読み込んで動かす。Macでは、同じコードから作ったOIPの画面をブラウザで開く。シーンと自作の部品は `machines/small-line/oip/` に1組だけ置き、CIとMacの画面の両方で使う。仮想リモートI/Oには、センサー値の書き込みが途切れたらPLCとの接続をやめる設定を足す。
 
 **Tech Stack:** Node.js 24、OIP deb79df（vite の SSR 読み込み）、OIP Script、Python 3.12、pytest、C11、OpENer、Docker Compose、GitHub Actions（ubuntu、macos-15）
 
@@ -16,7 +16,7 @@
 - `softplc-io-sim` に、小型設備の信号名や番地を足さない。新しい設定の既定は「切」で、切のときの動きは今と変えない。
 - 書き込みが途切れたと見なす時間は1000 ms。環境変数の名前は `VRIO_INPUT_TIMEOUT_MS`、0 が「切」。まとめ役の既定は1000。書き込みが500 ms続くまでPLCとの接続を許さず、書いていた相手が通信を閉じたらすぐ接続をやめる。
 - 試験用PLCプログラムと信号の割り付けは変えない。
-- CIの試験とデスクトップ版で、同じ `machines/small-line/oip/` を使う。
+- CIの試験とMacの画面で、同じ `machines/small-line/oip/` を使う。
 - コンベアは 0.5 m/s、シリンダは片道1秒、信号は0.5秒以上続ける、計算は60 Hzで実時間に合わせる。
 - 合否は時刻でなく順序で決める。受け入れ試験は、CI全体で15分以内を目標にする。
 - 生成物は手で編集しない。期待値は決め打ちの値で書く。通信には必ずタイムアウトを付ける。
@@ -49,9 +49,11 @@
 | `tools/check_scene.py` | I/Oリストとシーンの番地の照合 |
 | `tests/acceptance/oip.compose.yml` | 画面なしのOIP（試験のときだけ） |
 | `tests/acceptance/oip_sim.py` | HTTPの口を呼ぶ道具 |
-| `.github/workflows/oip-desktop-app.yml`、`at04-repeat.yml` | Mac用アプリ作り、AT-04の5回くり返し |
+| `.github/workflows/at04-repeat.yml` | AT-04の5回くり返し |
+| `tools/oip-web/`、`compose.oip.yml` | OIPの画面の配信と、通信の中継 |
+| `tests/acceptance/web.cjs`、`mac.sh` | ブラウザの操作での試験 |
 | `compose.mac.yml`、`mac.env`、`tests/acceptance/mac.sh` | Mac 1台で全部を動かす構成と、その試験 |
-| `docs/oip-desktop.md`、`docs/test-records/at04-desktop.md` | 手順書と記録 |
+| `docs/oip-web.md`、`docs/test-records/at04-web.md` | 手順書と記録 |
 
 ---
 
@@ -190,17 +192,23 @@
 - [x] **Step 5:** `at04-repeat.yml`: 手動の起動と、このファイルの変更で動き、AT-04を5回続けて行う。手動の起動は `main` に入るまで使えないため、変更でも動くようにする
 - [x] **Step 6:** `python3 scripts/check.py` が終了コード0。コミットして、新しい下書きPR（PR #1 のマージ後）に送る。CIの `check` が15分以内、`at04-repeat` が5回とも合格
 
-### Task 6: デスクトップ版（設計書 9）
+### Task 6: OIPの画面（ブラウザ版。設計書 9）
+
+- **変更（2026-12-29）:** デスクトップ版をやめた。Mac用アプリを作る仕組み（ワークフロー、子アプリの名前と保護を補う道具、アプリの手順書）は消した。
 
 **Files:**
-- Create: `.github/workflows/oip-desktop-app.yml`、`docs/oip-desktop.md`、`docs/test-records/at04-desktop.md`、`tools/mac_app_helpers.py`、`tests/machine/test_mac_app_helpers.py`、`tools/oip-mac/sandbox_init.c`
+- Create: `tools/oip-web/`（`server.mjs`、`page/page.js`、`test/server.test.mjs`、`package.json`、`package-lock.json`、`Dockerfile`、`Dockerfile.dockerignore`）、`compose.oip.yml`、`tests/acceptance/web.cjs`、`tests/acceptance/package.json`、`tests/acceptance/package-lock.json`、`docs/oip-web.md`、`docs/test-records/at04-web.md`
+- Modify: `.gitignore`、`CLAUDE.md`
 
-- [x] **Step 1:** `oip-desktop-app.yml` を書く。`macos-15`（arm64）、Node 24、`parts/oip` で `npm ci`、`npm run native:build`。実行ファイルがarm64で、署名が壊れていないことを確かめ、`ditto` でまとめる。手動の起動と、このファイルか `parts/oip` の変更で動く。権限は `contents: read` だけ、秘密の値は使わない。成果物は90日残す
-  - **追加（2026-12-29）:** できたアプリは、Macで起動直後に落ちた。OIPが付ける子アプリの名前（`Open Industry Project Helper`）が、Chromiumが探す名前（`oip-native Helper`）と違うためである。`parts/oip` は改造せず、`mac_app_helpers.py` で正しい名前の写しを足す。OIPは子アプリに保護（サンドボックス）もかけず、子アプリが落ち続けるので、`sandbox_init.c` を実行ファイルにつないで補う。作ったあとに20秒起動し、落ちないことも確かめる
-- [ ] **Step 2:** `oip-desktop-app.yml` の実行が成功し、`oip-macos-arm64` の成果物ができる
-- [x] **Step 3:** 手順書を書く。入手、公証がないアプリの開き方、プロジェクトの開き方、接続先（OIPがPLCに読みに行く方式、Mac 1台なら `127.0.0.1` と `1502`、設備のネットワークなら `192.168.250.1` と `502`、先頭の番地は入出力とも0。この設定はプロジェクトに保存されない）、9章の確認項目、一時停止を使わないこと、止まったときの直し方
-- [x] **Step 4:** 記録の用紙に、確認項目と記入欄を書く。結果は空欄で「未実施」とする。コミット
-- [ ] **Step 5（ユーザー）:** M1 Macで確認し、結果を伝える。それを記録に書く
+**Interfaces:**
+- Produces: `startServer({ dist, project, target, port, bind })`。`GET /` と `/reset` は画面へ、`GET /vc/project` はプロジェクトと接続先、WebSocket `/vc/plc?page=<画面の印>` は中継（つながると `open` の1行、あとはバイト列）
+
+- [x] **Step 1:** 配信と中継の試験を書く。入口、版、`127.0.0.1` 以外の拒否、よそのサイトの拒否、両方向の中継、片方が閉じたら両方閉じる、2つ目の画面の拒否、同じ画面のつなぎ直し。`server.mjs` がないので失敗する
+- [x] **Step 2:** `server.mjs` を書き、試験が合格
+- [x] **Step 3:** `page.js` を書く。`window.oipPlcIo` を中継につなぎ、小型設備を開き、接続先を設定する。中身が前と同じなら開き直さない
+- [x] **Step 4:** `web.cjs` を書き、ブラウザの操作で、20サイクル、ドア、画面を閉じる、開き直すの全部が合格
+- [x] **Step 5:** 手順書と、記録の用紙を書く。結果は空欄で「未実施」とする
+- [ ] **Step 6（ユーザー）:** M1 MacのChromeで確認し、結果を伝える。それを記録に書く
 
 ### Task 7: 仕上げ
 
@@ -208,7 +216,7 @@
 - [ ] **Step 2:** `softplc-io-sim` のPRがマージされたら、サブモジュールをマージ後の版にし、受け入れ試験をやり直す
 - [x] **Step 3:** 別の担当による全体のレビュー（`/quality-review` の観点を含む）を受け、直す
 - [ ] **Step 4:** 台帳のR1、R2の書き直しを提案する。決めるのはユーザー
-- [ ] **Step 5:** PRの説明を直し、CIが全部成功していることを確かめる。Task 6 の Step 5 が残っていれば、2段目は「デスクトップ版は未確認」と報告する
+- [ ] **Step 5:** PRの説明を直し、CIが全部成功していることを確かめる。Task 6 の Step 6 が残っていれば、2段目は「Macのブラウザでは未確認」と報告する
 
 ### Task 8: Mac 1台で全部を動かす（設計書 9）
 
@@ -216,13 +224,13 @@ MacのDockerはmacvlanを使えないので、Dockerの中だけのネットワ�
 
 **Files:**
 - Create: `compose.mac.yml`、`mac.env`、`tests/acceptance/mac.sh`
-- Modify: `scripts/check.py`、`tests/hooks/test_check_py.py`、`.github/workflows/ci.yml`、`README.md`、`docs/oip-desktop.md`
+- Modify: `scripts/check.py`、`tests/hooks/test_check_py.py`、`.github/workflows/ci.yml`、`README.md`
 
 **Interfaces:**
-- Consumes: Task 5 の画面なしのOIP（`OIP_MODE=scene`、`OIP_TARGET`）
-- Produces: `mac.env` を `.env` に写すと `compose.mac.yml` が重なる。Modbusは `127.0.0.1:1502`、パネルは `127.0.0.1:8080`
+- Consumes: Task 6 の画面（`compose.oip.yml`）
+- Produces: `mac.env` を `.env` に写すと `compose.mac.yml` が重なる。OIPの画面は `127.0.0.1:8081`、パネルは `127.0.0.1:8080`
 
-- [x] **Step 1:** `mac.sh` を書く。開けた口からシーンを動かし、60秒以内に3サイクル終わり、パネルが開けば合格
+- [x] **Step 1:** `mac.sh` を書く。全部を起動し、`web.cjs`（Task 6）でブラウザから動かす。パネルも開けることを確かめる
 - [x] **Step 2:** `compose.mac.yml` と `mac.env` を書き、`bash tests/acceptance/mac.sh` が合格。`FULL` に足す
 - [x] **Step 3:** `check.py` は、Linuxが要る検査をMacでは飛ばし、飛ばしたものを表示する。選び分けの試験を書く
 - [x] **Step 4:** CIに、arm64のLinuxで `mac.sh` と `run.sh` を動かすジョブを足す。全部合格

@@ -135,7 +135,7 @@ def test_mac_skips_only_what_needs_linux():
     everything = check.BASE + check.QUICK + check.FULL
     assert check.for_platform(everything, "linux") == (everything, [])
     run, skipped = check.for_platform(everything, "darwin")
-    assert ["bash", "tests/acceptance/mac.sh"] in run
+    assert ["bash", "tests/acceptance/mac.sh"] in skipped
     assert ["bash", "tests/acceptance/run.sh"] in skipped
     assert {c[0] for c in skipped} == {"cmake", "ctest", "bash"}
     assert len(run) + len(skipped) == len(everything)
