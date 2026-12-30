@@ -451,7 +451,7 @@ def test_lost_link_is_the_only_cause(oip_stack):
   - 「信号を変えるとき」に、`signals.json` も作り直されることを足す。
 - [ ] **Step 3:** `bash tests/acceptance/run.sh -k stop_record`。Expected: 4件合格。Dockerがない環境では動かさず、Step 5 のCIで確かめる
 - [x] **Step 4:** `python3 scripts/check.py --quick` が終了コード0。`/code-review` と `/quality-review` を行い、指摘を直す。コミットする
-- [ ] **Step 5:** 下書きのPRを作り、番号をこの行に `PR #N` と書く。Expected: CIの `check` と `arm64` が成功し、どちらのログでも `test_stop_record.py` の4件と、今ある受け入れ試験が全部合格
+- [ ] **Step 5:** 下書きのPRを作り、番号をこの行に `PR #N` と書く（PR #5）。Expected: CIの `check` と `arm64` が成功し、どちらのログでも `test_stop_record.py` の4件と、今ある受け入れ試験が全部合格
 - [ ] **Step 6:** ユーザーの Mac で確かめてもらう。ブランチを取り込み、READMEの更新の3つのコマンドで起動し、OIPを実行し、画面で安全ドアを開けてから `docker compose exec -T softplc softplc-watch --once` を動かす。Expected: 最後の `stop` の行の `causes` が `[3]`。結果をPRに記録し、マージはユーザーが決める
 
 ## 実装で計画から変えたこと
