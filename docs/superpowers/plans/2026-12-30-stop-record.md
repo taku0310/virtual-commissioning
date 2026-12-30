@@ -452,7 +452,7 @@ def test_lost_link_is_the_only_cause(oip_stack):
 - [x] **Step 3:** `bash tests/acceptance/run.sh -k stop_record`。Expected: 4件合格。Dockerがない環境では動かさず、Step 5 のCIで確かめる
 - [x] **Step 4:** `python3 scripts/check.py --quick` が終了コード0。`/code-review` と `/quality-review` を行い、指摘を直す。コミットする
 - [x] **Step 5:** 下書きのPRを作り、番号をこの行に `PR #N` と書く（PR #5）。Expected: CIの `check` と `arm64` が成功し、どちらのログでも `test_stop_record.py` の4件と、今ある受け入れ試験が全部合格
-- [ ] **Step 6:** ユーザーの Mac で確かめてもらう。ブランチを取り込み、READMEの更新の3つのコマンドで起動し、OIPを実行し、画面で安全ドアを開けてから `docker compose exec -T softplc softplc-watch --once` を動かす。Expected: 最後の `stop` の行の `causes` が `[3]`。結果をPRに記録し、マージはユーザーが決める
+- [x] **Step 6:** ユーザーの Mac で確かめてもらう。ブランチを取り込み、READMEの更新の3つのコマンドで起動し、OIPを実行し、画面で安全ドアを開けてから `docker compose exec -T softplc softplc-watch --once` を動かす。Expected: 最後の `stop` の行の `causes` が `[3]`。結果をPRに記録し、マージはユーザーが決める
 
 ## 実装で計画から変えたこと
 
@@ -469,6 +469,7 @@ def test_lost_link_is_the_only_cause(oip_stack):
 
 - Task 1 Step 3 の「記録がないと失敗する」は、Dockerがない環境で実装したため見ていない。そのため、チェックを付けていない。
 - Dockerが要る試験は、PR #5 のCIで確かめた（`2f5bdd2`、2026-12-30）。`check` と `arm64` のどちらも、受け入れ試験の26件が全部合格（`test_stop_record.py` の4件を含む）。
+- Mac での確認は、ユーザーが `939f355` で行った（2026-12-30）。搬送中に安全ドアを開けると、最後の `stop` の行が、工程2（搬送）、原因 `[3]`、不成立の条件は3（ストッパ位置検出）と12（安全ドア閉）になった。
 
 ## 1-C の計画に引き継ぐこと
 
