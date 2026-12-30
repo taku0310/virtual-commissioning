@@ -97,5 +97,6 @@ class Stack:
     def plc_record(self) -> list[dict]:
         """代役PLCの記録（softplc-watch --once の各行）。読めなければ失敗にする。"""
         r = self._compose("exec", "-T", PLC_SERVICE, "softplc-watch", "--once", timeout=10)
-        assert r.returncode == 0, f"softplc-watch --once: 終了コード {r.returncode}: {r.stderr}"
+        # 読めない理由は、標準出力に JSON の行で出る。
+        assert r.returncode == 0, f"softplc-watch --once: 終了コード {r.returncode}: {r.stdout}{r.stderr}"
         return [json.loads(line) for line in r.stdout.splitlines()]
