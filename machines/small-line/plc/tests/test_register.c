@@ -64,9 +64,69 @@ static void test_door_and_estop(void) {
     teardown();
 }
 
+/* 記録に渡した内容。工程の番号は 1=待機、2=搬送、3=下降 …、7=探索。 */
+static const plc_diag_now_t *now(void) { return &plc_runtime_diag(g_rt)->now; }
+
+static const plc_diag_active_t *reported(uint16_t id) {
+    for (uint32_t k = 0; k < now()->cond_count; ++k) if (now()->conds[k].id == id) return &now()->conds[k];
+    return NULL;
+}
+#define CHECK_VALUE(id, want_ok, text) \
+    do { const plc_diag_active_t *c_ = reported(id); \
+         CHECK(c_ && c_->ok == (want_ok) && strcmp(c_->value, text) == 0); } while (0)
+
+static void test_everything_is_registered(void) {
+    setup(1);
+    const plc_diag_defs_t *d = &plc_runtime_diag(g_rt)->defs;
+    CHECK_EQ_INT(d->step_count, 7); CHECK_EQ_INT(d->cond_count, 13); CHECK_EQ_INT(d->cause_count, 5);
+    CHECK(d->steps[2].id == 3 && strcmp(d->steps[2].name, "下降") == 0 && d->steps[2].limit == PLC_TIME_MS(3200));
+    CHECK(d->steps[0].limit == 0 && d->steps[3].limit == 0 && d->steps[6].limit == 0); /* 待機、保持、探索 */
+    teardown();
+}
+
+static void test_reports_link_and_running(void) {
+    setup(0); scan();
+    CHECK_EQ_INT(now()->state, PLC_DIAG_WAIT_LINK); CHECK_EQ_INT(now()->cond_count, 1); CHECK_VALUE(10, false, "切断");
+    plc_pi_set_byte(g_pi, PLC_AREA_I, 0, 1); scan();
+    CHECK_EQ_INT(now()->state, PLC_DIAG_RUNNING); CHECK_EQ_INT(now()->step, 1);
+    CHECK_VALUE(1, true, "ON"); CHECK_VALUE(4, false, "OFF"); CHECK_VALUE(5, false, "なし");
+    set_i(1, 0, true); scan(); CHECK_EQ_INT(now()->step, 2);
+    teardown();
+}
+
+static void test_reports_a_stop(void) {
+    setup(1); scan(); set_i(1, 0, true); scan(); CHECK_EQ_INT(now()->step, 2);
+    set_i(2, 0, false); set_i(1, 4, false); scan(); /* 安全ドアと非常停止が同時 */
+    CHECK_EQ_INT(now()->state, PLC_DIAG_STOPPED); CHECK_EQ_INT(now()->step, 2);
+    CHECK_EQ_INT(now()->cause_count, 2); CHECK_EQ_INT(now()->causes[0], 2); CHECK_EQ_INT(now()->causes[1], 3);
+    CHECK_VALUE(12, false, "OFF"); CHECK_VALUE(3, false, "OFF");
+    teardown();
+}
+
+static void test_reports_a_timeout(void) {
+    setup(1); set_i(1, 1, true); scan(); CHECK_EQ_INT(now()->step, 3);
+    for (int k = 0; k < 14 && now()->state == PLC_DIAG_RUNNING; ++k) { wait_ms(250); scan(); }
+    CHECK_EQ_INT(now()->state, PLC_DIAG_STOPPED); CHECK_EQ_INT(now()->step, 3);
+    CHECK_EQ_INT(now()->cause_count, 1); CHECK_EQ_INT(now()->causes[0], 5);
+    CHECK_VALUE(2, false, "OFF");
+    CHECK(now()->in_step >= PLC_TIME_MS(3200));
+    teardown();
+}
+
+static void test_reports_elapsed_time(void) {
+    setup(1); set_i(1, 1, true); scan();
+    set_i(1, 2, false); set_i(1, 3, true); scan(); CHECK_EQ_INT(now()->step, 4); CHECK_VALUE(8, false, "0.00秒");
+    teardown();
+}
+
 int main(void) {
     test_health_byte();
     test_addresses();
     test_door_and_estop();
+    test_everything_is_registered();
+    test_reports_link_and_running();
+    test_reports_a_stop();
+    test_reports_a_timeout();
+    test_reports_elapsed_time();
     TEST_REPORT("test_register");
 }
