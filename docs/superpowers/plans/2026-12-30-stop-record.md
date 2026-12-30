@@ -359,7 +359,7 @@ static void test_reports_elapsed_time(void) {
 
 番地とサイズは、接続状態のバイトを含めた、PLCから見た値にする。`signals` は、入力、出力の順に、I/Oリストの並びのまま全部入れる。
 
-- [ ] **Step 1: 失敗する試験を足す**（`import json` も足す）
+- [x] **Step 1: 失敗する試験を足す**（`import json` も足す）
 
 ```python
 def test_signal_names_as_the_plc_sees_them(copy):
@@ -377,10 +377,10 @@ def test_signal_names_as_the_plc_sees_them(copy):
 
   今ある `test_check_detects_io_list_change` には、`assert "signals.json" in r.stdout` を1行足す。
 
-- [ ] **Step 2:** `python3 -m pytest -q tests/machine`。Expected: `signals.json` がないため2件失敗
-- [ ] **Step 3:** `signals_json` を書き、`machine_files` に `gen_dir / "signals.json"` を足す。先頭の説明の「作るもの」にも1行足す。`python3 tools/gen_machine.py machines/small-line` で生成する
-- [ ] **Step 4:** `python3 -m pytest -q tests/machine` が全件合格し、`git status --short machines/` に出る生成物が `signals.json` だけである
-- [ ] **Step 5:** コミット「信号名のファイルをI/Oリストから作る」
+- [x] **Step 2:** `python3 -m pytest -q tests/machine`。Expected: `signals.json` がないため2件失敗
+- [x] **Step 3:** `signals_json` を書き、`machine_files` に `gen_dir / "signals.json"` を足す。先頭の説明の「作るもの」にも1行足す。`python3 tools/gen_machine.py machines/small-line` で生成する
+- [x] **Step 4:** `python3 -m pytest -q tests/machine` が全件合格し、`git status --short machines/` に出る生成物が `signals.json` だけである
+- [x] **Step 5:** コミット「信号名のファイルをI/Oリストから作る」
 
 ### Task 5: 本物のコンテナで停止理由を確かめ、PRにする
 
