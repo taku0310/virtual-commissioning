@@ -119,6 +119,45 @@ static void test_reports_elapsed_time(void) {
     teardown();
 }
 
+static void test_reports_kind_and_group(void) {
+    setup(1); scan(); CHECK_EQ_INT(now()->step, 1);
+    const plc_diag_active_t *door = reported(12), *estop = reported(11), *up = reported(1), *present = reported(4);
+    CHECK(estop && estop->kind == PLC_DIAG_KEEP && estop->group == 0);
+    CHECK(door && door->kind == PLC_DIAG_KEEP && door->group == 0);
+    CHECK(up && up->kind == PLC_DIAG_ADVANCE && up->group == 0);
+    CHECK(present && present->kind == PLC_DIAG_ADVANCE && present->group == 1);
+    teardown();
+}
+
+/* 保持の工程を、約1ミリ秒ごとの scan で抜ける。条件8の表示に 0.49秒、0.50秒 が出たかを足し込む。 */
+static void watch_hold(bool *saw_049, bool *saw_050) {
+    setup(1); set_i(1, 1, true); scan();
+    set_i(1, 2, false); set_i(1, 3, true); scan(); CHECK_EQ_INT(now()->step, 4);
+    while (now()->state == PLC_DIAG_RUNNING && now()->step == 4) {
+        const plc_diag_active_t *c = reported(8);
+        if (c && strcmp(c->value, "0.49秒") == 0) *saw_049 = true;
+        if (c && strcmp(c->value, "0.50秒") == 0) *saw_050 = true;
+        wait_ms(1); scan();
+    }
+    CHECK_EQ_INT(now()->step, 5);
+    teardown();
+}
+
+/* 0.5秒に届くまでは 0.50秒 と出さない（切り捨て）。本物の時計なので、遅い環境では 0.49秒 の
+ * 10ミリ秒を丸ごと飛び越すことがある。そのため、見えるまで5回までやり直す。 */
+static void test_truncates_elapsed_time(void) {
+    bool saw_049 = false, saw_050 = false;
+    for (int k = 0; k < 5 && !saw_049; ++k) watch_hold(&saw_049, &saw_050);
+    CHECK(saw_049);
+    CHECK(!saw_050);
+}
+
+static void test_registering_twice_is_refused(void) {
+    setup(1);
+    CHECK_EQ_INT(softplc_register_programs(g_rt), PLC_ERR_STATE);
+    teardown();
+}
+
 int main(void) {
     test_health_byte();
     test_addresses();
@@ -128,5 +167,8 @@ int main(void) {
     test_reports_a_stop();
     test_reports_a_timeout();
     test_reports_elapsed_time();
+    test_reports_kind_and_group();
+    test_truncates_elapsed_time();
+    test_registering_twice_is_refused();
     TEST_REPORT("test_register");
 }
