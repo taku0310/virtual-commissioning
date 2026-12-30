@@ -151,7 +151,7 @@ size_t line_conds(const line_t *l, const line_in_t *in, line_cond_t out[LINE_MAX
 
 探索は「5秒たった、または、シリンダが上にあってワークが見えた」で終わる。group は「組どうしは全部、組の中はどれか1つ」しか表せないので、`SEARCH_TIME` を両方の組に入れる。
 
-- [ ] **Step 1: 失敗する試験を足す。** `main()` の前に置き、5つの試験を `main()` の最後で呼ぶ。今ある試験の行は変えない
+- [x] **Step 1: 失敗する試験を足す。** `main()` の前に置き、5つの試験を `main()` の最後で呼ぶ。今ある試験の行は変えない
 
 ```c
 /* 条件を番号で探す。なければ NULL。 */
@@ -213,21 +213,21 @@ static void test_wait_and_search_conditions(void) {
 }
 ```
 
-- [ ] **Step 2:** `cmake -S machines/small-line/plc/tests -B build/small-line && cmake --build build/small-line -j4`。Expected: `line_cond_t` がないためコンパイルに失敗
-- [ ] **Step 3:** `line.c` を書く。
+- [x] **Step 2:** `cmake -S machines/small-line/plc/tests -B build/small-line && cmake --build build/small-line -j4`。Expected: `line_cond_t` がないためコンパイルに失敗
+- [x] **Step 3:** `line.c` を書く。
   - 止める処理を、`enter` と別の `static void stop(line_t *l, unsigned causes)` にする。`stopped_step` と `causes` を残し、`step` を `LINE_FAULT`、`door_opened` を偽にする。**時間（`in_step`、`clear_for`、`not_up_for`）と `follower` は消さない。** 止まった瞬間の条件を答えるのに使うためである。
   - `follower` を消すのは、異常の間の毎スキャンでなく、`run_fault` で待機に戻るときにする。
   - `stop_cause` は、原因のビットを返す `static unsigned stop_causes(const line_in_t *in)` に変える。切れているときは `CAUSE_LINK` だけを返す。`keep` の条件の成否もここから作る。
   - `step_done` と `find_work` の判定をやめ、上の表の条件がそろったかで進める。`line_conds` と同じ関数から作る。
   - 切れているときの `line_conds` は、`COND_LINK` の1件だけを返す。ほかの入力は信用できないためである。
-- [ ] **Step 4:** `ctest --test-dir build/small-line --output-on-failure`。Expected: 2件合格
-- [ ] **Step 5:** `git diff --numstat origin/main -- machines/small-line/plc/tests/test_line.c`。Expected: 消した行が0（今ある期待値を変えていない）
-- [ ] **Step 6: 元の版と動きを比べる（使い捨て。コミットしない）。** `git show origin/main:machines/small-line/plc/line.c` を、関数名を変えて新しい `line.c` と一緒に組み込み、同じ入力を両方に入れるプログラムをスクラッチに書く。
+- [x] **Step 4:** `ctest --test-dir build/small-line --output-on-failure`。Expected: 2件合格
+- [x] **Step 5:** `git diff --numstat origin/main -- machines/small-line/plc/tests/test_line.c`。Expected: 消した行が0（今ある期待値を変えていない）
+- [x] **Step 6: 元の版と動きを比べる（使い捨て。コミットしない）。** `git show origin/main:machines/small-line/plc/line.c` を、関数名を変えて新しい `line.c` と一緒に組み込み、同じ入力を両方に入れるプログラムをスクラッチに書く。
   - 半分は7つの入力をでたらめに変え、半分は工程に合わせて入力を進め、ときどき1つを反転させる。スキャン間隔は10 msと、0〜400 msのでたらめを混ぜる
   - 毎スキャン、4つの出力と `step` を比べ、`-fsanitize=address,undefined` を付ける
   - Expected: 1,000万スキャン以上で違いが0件。止まる直前の工程が、異常以外の7つとも1回以上ある。`line_conds` の数の最大が9
   - スキャン数と、工程ごとの停止の回数を、PRの本文に書く
-- [ ] **Step 7:** コミット「小型設備が、待っている条件と停止原因を答える」
+- [x] **Step 7:** コミット「小型設備が、待っている条件と停止原因を答える」
 
 ### Task 3: 記録に渡す
 
@@ -459,7 +459,7 @@ def test_lost_link_is_the_only_cause(oip_stack):
 - 信号名は `machines/small-line/generated/signals.json`。`input_bytes` と `output_bytes` が `hello` の値と違えば、名前を出さない（設計書7.3）。
 - 同じ条件の番号が、1スキャンに2回出ることがある（探索の `9`）。条件は番号と組（`group`）で見分ける。
 - 切れているスキャンでは、条件は `10`（接続）の1件だけになる。画面では、ほかの条件の「今」を「不明」とする。
-- 停止中の条件は、止まった工程の条件を今の入力で答えたもの。止まった瞬間の値は `stop` の行にある。
+- 停止中の条件は、止まった工程の条件を今の入力で答えたもの。止まった瞬間の値は `stop` の行にある。ただし、時間の条件（`7`、`8`、`9`）は止まったときの値のまま進まない。
 - 待機中のシリンダ上限の3秒は、工程の制限時間には登録しない。待機そのものに制限がないためである。
 - ツールの設定ファイルを作る。
 
