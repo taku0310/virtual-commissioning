@@ -390,7 +390,7 @@ def test_signal_names_as_the_plc_sees_them(copy):
 **Interfaces:**
 - Consumes: Task 1 の `Stack.plc_record`、Task 3 の番号、`stack.set_override(address, enabled, value)`、`stack.wait_until`、`OipSim`
 
-- [ ] **Step 1: 試験を足す**
+- [x] **Step 1: 試験を足す**
 
 ```python
 import json
@@ -445,14 +445,28 @@ def test_lost_link_is_the_only_cause(oip_stack):
     assert diag["conds"] == [{"id": 10, "kind": "keep", "group": 0, "ok": False, "value": "切断"}]
 ```
 
-- [ ] **Step 2: READMEを直す。**
+- [x] **Step 2: READMEを直す。**
   - 「小型設備のサイクルと、異常からの復帰」に、停止理由の見方を足す。コマンドは `docker compose exec -T softplc softplc-watch --once`。`stop` の行が停止の記録（直近32回）で、番号の名前は `hello` の行にあること、代役PLCを再起動すると記録が消えることを書く。
   - 「起動と停止（Mac 1台）」に、更新のしかたを足す。`git pull`、`git submodule update --init --recursive`、`docker compose up -d --build` の3つ。`.env` は変えなくてよい。
   - 「信号を変えるとき」に、`signals.json` も作り直されることを足す。
 - [ ] **Step 3:** `bash tests/acceptance/run.sh -k stop_record`。Expected: 4件合格。Dockerがない環境では動かさず、Step 5 のCIで確かめる
-- [ ] **Step 4:** `python3 scripts/check.py --quick` が終了コード0。`/code-review` と `/quality-review` を行い、指摘を直す。コミットする
+- [x] **Step 4:** `python3 scripts/check.py --quick` が終了コード0。`/code-review` と `/quality-review` を行い、指摘を直す。コミットする
 - [ ] **Step 5:** 下書きのPRを作り、番号をこの行に `PR #N` と書く。Expected: CIの `check` と `arm64` が成功し、どちらのログでも `test_stop_record.py` の4件と、今ある受け入れ試験が全部合格
 - [ ] **Step 6:** ユーザーの Mac で確かめてもらう。ブランチを取り込み、READMEの更新の3つのコマンドで起動し、OIPを実行し、画面で安全ドアを開けてから `docker compose exec -T softplc softplc-watch --once` を動かす。Expected: 最後の `stop` の行の `causes` が `[3]`。結果をPRに記録し、マージはユーザーが決める
+
+## 実装で計画から変えたこと
+
+どれも設備の動きは変えない。
+
+- **起動の待ち方（Task 1 Step 2、Task 5 Step 1）。** 計画の試験は `plc_status` が空でなくなるまで待つが、`softplc --status` は準備前でもエラーのJSONを返すので、待たずに進む。記録が読めるまで待つ `Stack.plc_recording` を足し、`test_record_is_on` と `test_signal_names_fit_the_running_plc` で使う。期待値は変えていない。
+- **`plc_record` の失敗の文（Task 1）。** `softplc-watch` は読めない理由を標準出力に書くので、標準エラーに加えて標準出力も入れた。
+- **READMEの更新のコマンド（Task 5 Step 2）。** 3つ目を `docker compose up -d --build --force-recreate` にした。付けないと、設定ファイルだけが変わった更新がコンテナに届かない。
+- **READMEの補足（Task 5 Step 2）。** 停止する条件の列挙に抜けていた非常停止解除のOFF、`group` の読み方、待機中のシリンダ上限の3秒、切断中の `state` の条件、冒頭の3段目の説明を直した。
+- **試験の追加（Task 2〜4）。** `keep`、`kind`、`group`、必要な値の文言、時間の切り捨て、2回目の登録の失敗、信号の並びを確かめる試験を足した。
+
+確かめ方の限り:
+
+- Task 1 Step 3 の「記録がないと失敗する」は、Dockerがない環境で実装したため見ていない。
 
 ## 1-C の計画に引き継ぐこと
 
