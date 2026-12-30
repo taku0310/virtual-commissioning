@@ -71,8 +71,8 @@
 - Produces: `Stack.plc_record() -> list[dict]`。`docker compose exec -T softplc softplc-watch --once` の各行をJSONとして返す。終了コードが0でなければ、終了コードと標準エラーを付けて `AssertionError`。タイムアウトは10秒。
 - Produces: `softplc-watch` の行の形。`hello`（`input_bytes`、`output_bytes`、`steps`、`conds`、`causes`）、`stop`（`serial` と、止まったスキャンの内容）、`state`（今の内容）。どちらも `diag` に `state`、`step`、`in_step_us`、`conds[{id, kind, group, ok, value}]`、`causes[]` を持つ。
 
-- [ ] **Step 1:** サブモジュールを上げる。`git -C parts/soft-program-app fetch origin main && git -C parts/soft-program-app checkout e247036`。Expected: `git -C parts/soft-program-app merge-base --is-ancestor 9e72d98 HEAD` が終了コード0（今の版の続きである）
-- [ ] **Step 2: 失敗する試験を書く**（`test_stop_record.py`）
+- [x] **Step 1:** サブモジュールを上げる。`git -C parts/soft-program-app fetch origin main && git -C parts/soft-program-app checkout e247036`。Expected: `git -C parts/soft-program-app merge-base --is-ancestor 9e72d98 HEAD` が終了コード0（今の版の続きである）
+- [x] **Step 2: 失敗する試験を書く**（`test_stop_record.py`）
 
 ```python
 """代役PLCの記録から、小型設備の状態と停止理由を読めることを確かめる（soft-program-app の softplc-watch を使う）。"""
@@ -95,7 +95,7 @@ trace    = on
 ```
 
 - [ ] **Step 5:** 版を上げたので、受け入れ試験を全部やり直す。`python3 scripts/check.py`。Expected: 終了コード0。Dockerがない環境では `python3 scripts/check.py --quick` と、部品の単体テスト（`scripts/check.py` の FULL の cmake と ctest の3行）だけを動かし、残りは Task 5 のPRのCIで確かめる
-- [ ] **Step 6:** コミット「代役PLCの版を上げ、記録を有効にする」
+- [x] **Step 6:** コミット「代役PLCの版を上げ、記録を有効にする」
 
 ### Task 2: line.c が、待っている条件と停止原因を答える
 
