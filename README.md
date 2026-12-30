@@ -52,6 +52,14 @@ M1以降のMac 1台で、仮想リモートI/O、代役PLC、OIPを全部動か�
 docker compose down
 ```
 
+更新するときは、次の3つを順に動かす。`.env` は変えなくてよい。
+
+```bash
+git pull
+git submodule update --init --recursive
+docker compose up -d --build
+```
+
 この構成は、自社のソフトPLCや実機のリモートI/Oとはつなげない。つなぐときは、次のLinux PCの構成を使う。
 
 ## 起動と停止（Linux PC、設備のネットワークにつなぐとき）
@@ -125,9 +133,25 @@ OIPが止まる（通信を閉じるか、センサー値の書き込みが1秒�
 - 次のワークが、前のワークの処理中に在荷センサーを通り過ぎても覚えているが、覚えるのは1個分だけである。2個以上続けて通り過ぎると、2個目からは搬送しないことがある。
 - `VRIO_INPUT_TIMEOUT_MS=0` のときに、仮想リモートI/Oを再起動するか、OIPを停止して実行し直すと、センサー値がいったん全部0になる。代役PLCからはドアが開いて閉まったように見えるので、異常で止まっていても動き出すことがある。
 
+### 止まった理由を見る
+
+代役PLCは、止まった工程、原因、待っていた条件を記録する。次のコマンドで読む。
+
+```bash
+docker compose exec -T softplc softplc-watch --once
+```
+
+1行に1つのJSONが出る。
+
+- `hello` の行: 番号の名前。工程（`steps`）、条件（`conds`）、停止原因（`causes`。復帰の操作は `recovery`）。
+- `stop` の行: 停止の記録。直近32回が古い順に出る。`diag` の `step` が止まった工程、`causes` が原因、`conds` が止まった瞬間の条件（`"ok":false` は成立していない条件）。番号は `hello` の行で引く。
+- `state` の行: 今の状態。止まっている間の `conds` は、止まった工程の条件を今の入力で示す（時間の条件は、止まったときの値のまま）。
+
+代役PLCを再起動すると（コンテナの作り直しを含む）、記録は消える。
+
 ## 信号を変えるとき
 
-`machines/small-line/io_list/` のI/Oリストを直し、生成し直す。`generated/` は手で直さない。
+`machines/small-line/io_list/` のI/Oリストを直し、生成し直す。`generated/` は手で直さない。信号名のファイル `generated/signals.json`（記録の `i`、`q` の番地と信号名の対応）も、このコマンドで作り直される。
 
 ```bash
 python3 tools/gen_machine.py machines/small-line
