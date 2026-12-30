@@ -1,4 +1,5 @@
 """小型設備の生成物と設定が、I/Oリストと食い違っていないことを確かめる。"""
+import json
 import re
 import shutil
 import subprocess
@@ -44,6 +45,27 @@ def test_signals_marked_generated(copy):
     assert "自動生成・編集禁止" in (copy / SIGNALS_H).read_text(encoding="utf-8").splitlines()[0]
 
 
+def test_signal_names_as_the_plc_sees_them(copy):
+    doc = json.loads((copy / "generated/signals.json").read_text(encoding="utf-8"))
+    assert (doc["version"], doc["input_bytes"], doc["output_bytes"]) == (1, 11, 8)
+    assert doc["health"] == [{"byte": 0, "device": "eic202-line1"}]
+    assert len(doc["signals"]) == 10
+    by_name = {s["name"]: s for s in doc["signals"]}
+    assert by_name["S_WORK_PRESENT"] == {
+        "area": "I", "byte": 1, "bit": 0, "name": "S_WORK_PRESENT", "desc": "ワーク在荷"}
+    assert by_name["S_DOOR_CLOSED"]["byte"] == 2
+    assert by_name["Y_LAMP_GREEN"] == {
+        "area": "Q", "byte": 1, "bit": 0, "name": "Y_LAMP_GREEN", "desc": "緑ランプ"}
+
+
+def test_signal_names_follow_the_io_list_order(copy):
+    doc = json.loads((copy / "generated/signals.json").read_text(encoding="utf-8"))
+    assert [s["name"] for s in doc["signals"]] == [
+        "S_WORK_PRESENT", "S_WORK_STOPPER", "S_CYL_UP", "S_CYL_DOWN", "S_ESTOP_OK", "S_DOOR_CLOSED",
+        "Y_CONV_RUN", "Y_CYL_DOWN", "Y_STOPPER", "Y_LAMP_GREEN",
+    ]
+
+
 def test_check_detects_io_list_change(copy):
     assert run_gen("--check", copy).returncode == 0
     io_list = copy / "io_list" / "eic202-line1.yaml"
@@ -54,6 +76,7 @@ def test_check_detects_io_list_change(copy):
     r = run_gen("--check", copy)
     assert r.returncode == 1
     assert "signals.h" in r.stdout and "modbus_map.csv" in r.stdout
+    assert "signals.json" in r.stdout
     assert run_gen(copy).returncode == 0
     assert run_gen("--check", copy).returncode == 0
 

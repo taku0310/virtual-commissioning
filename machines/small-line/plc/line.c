@@ -16,8 +16,15 @@ static void enter(line_t *l, line_step_t step) {
     l->door_opened = false;
 }
 
-/* 工程の制限時間。0は制限なし。 */
-static PLC_TIME step_limit(line_step_t step) {
+/* 異常で止める。時間と follower は、止まった瞬間の条件を答えるのに使うので消さない。 */
+static void stop(line_t *l, unsigned causes) {
+    l->stopped_step = l->step;
+    l->causes       = causes;
+    l->step         = LINE_FAULT;
+    l->door_opened  = false;
+}
+
+PLC_TIME line_step_limit(line_step_t step) {
     switch (step) {
     case LINE_CONVEY: return CONVEY_LIMIT;
     case LINE_LOWER:  return STOP_TIME + CYL_LIMIT;
@@ -31,8 +38,14 @@ static bool moves_work(line_step_t step) {
     return step == LINE_CONVEY || step == LINE_EJECT || step == LINE_SEARCH;
 }
 
-static bool stop_cause(const line_in_t *in) {
-    return !in->online || !in->estop_ok || !in->door_closed || (in->cyl_up && in->cyl_down);
+/* 運転を続けられない原因。切れているときは、ほかの入力を信用できないので、切断だけにする。 */
+static unsigned stop_causes(const line_in_t *in) {
+    if (!in->online) return LINE_CAUSE_BIT(CAUSE_LINK);
+    unsigned causes = 0;
+    if (!in->estop_ok)              causes |= LINE_CAUSE_BIT(CAUSE_ESTOP);
+    if (!in->door_closed)           causes |= LINE_CAUSE_BIT(CAUSE_DOOR);
+    if (in->cyl_up && in->cyl_down) causes |= LINE_CAUSE_BIT(CAUSE_LIMITS);
+    return causes;
 }
 
 /* 異常からは、原因がなくなり、かつ接続中に安全ドアが開いてから閉じたときだけ戻る。
@@ -43,10 +56,11 @@ static void run_fault(line_t *l, const line_in_t *in) {
     } else if (!in->door_closed) {
         l->door_opened = true;
     } else if (l->door_opened) {
-        if (stop_cause(in)) l->door_opened = false; /* 原因が残っている。もう一度開け閉めが要る */
+        if (stop_causes(in)) l->door_opened = false; /* 原因が残っている。もう一度開け閉めが要る */
         else {
             enter(l, LINE_WAIT);
-            l->search = true;
+            l->follower = false; /* 止まっている間に、人がワークを取り除いたかもしれない */
+            l->search   = true;
         }
     }
 }
@@ -59,34 +73,101 @@ static void watch_follower(line_t *l, const line_in_t *in) {
     l->was_present = in->work_present;
 }
 
-/* 待機か探索の次の工程。ワークがストッパ位置に残っていれば、搬送を飛ばす。 */
-static line_step_t find_work(const line_t *l, const line_in_t *in) {
-    if (!in->cyl_up)                    return l->step;
-    if (in->work_at_stopper)            return LINE_LOWER;
-    if (in->work_present || l->follower) return LINE_CONVEY;
-    return l->search ? LINE_SEARCH : l->step;
+static line_cond_t need(line_cond_id_t id, uint8_t group, bool ok) {
+    return (line_cond_t){.id = id, .group = group, .ok = ok};
 }
 
-/* 待機以外の工程が終わったか。 */
-static bool step_done(const line_t *l, const line_in_t *in) {
-    switch (l->step) {
-    case LINE_CONVEY: return in->work_at_stopper && in->cyl_up;
-    case LINE_LOWER:  return in->cyl_down;
-    case LINE_HOLD:   return l->in_step >= HOLD_TIME;
-    case LINE_RAISE:  return in->cyl_up;
-    case LINE_EJECT:  return l->clear_for >= CLEAR_TIME;
-    default:          return false;
+static line_cond_t need_time(line_cond_id_t id, uint8_t group, PLC_TIME elapsed, PLC_TIME limit) {
+    return (line_cond_t){.id = id, .group = group, .ok = elapsed >= limit, .elapsed = elapsed};
+}
+
+/* 工程を進める条件。進める判定（run_steps）と、外に見せる条件（line_conds）の両方がこれを使う。 */
+static size_t step_conds(line_step_t step, const line_t *l, const line_in_t *in, line_cond_t *out) {
+    size_t n = 0;
+    switch (step) {
+    case LINE_WAIT:
+        out[n++] = need(COND_CYL_UP, 0, in->cyl_up);
+        out[n++] = need(COND_AT_STOPPER, 1, in->work_at_stopper);
+        out[n++] = need(COND_PRESENT, 1, in->work_present);
+        out[n++] = need(COND_FOLLOWER, 1, l->follower);
+        if (l->search) out[n++] = need(COND_SEARCH_DUE, 1, true);
+        break;
+    case LINE_CONVEY:
+        out[n++] = need(COND_AT_STOPPER, 0, in->work_at_stopper);
+        out[n++] = need(COND_CYL_UP, 0, in->cyl_up);
+        break;
+    case LINE_LOWER: out[n++] = need(COND_CYL_DOWN, 0, in->cyl_down); break;
+    case LINE_HOLD:  out[n++] = need_time(COND_HOLD_TIME, 0, l->in_step, HOLD_TIME); break;
+    case LINE_RAISE: out[n++] = need(COND_CYL_UP, 0, in->cyl_up); break;
+    case LINE_EJECT: out[n++] = need_time(COND_STOPPER_CLEAR, 0, l->clear_for, CLEAR_TIME); break;
+    case LINE_SEARCH: /* 時間がたつか、シリンダが上にあってワークが見えたら終わる */
+        out[n++] = need(COND_CYL_UP, 1, in->cyl_up);
+        out[n++] = need_time(COND_SEARCH_TIME, 1, l->in_step, SEARCH_TIME);
+        out[n++] = need(COND_AT_STOPPER, 2, in->work_at_stopper);
+        out[n++] = need(COND_PRESENT, 2, in->work_present);
+        out[n++] = need_time(COND_SEARCH_TIME, 2, l->in_step, SEARCH_TIME);
+        break;
+    case LINE_FAULT: break; /* 工程ではない */
+    }
+    return n;
+}
+
+/* 運転を続ける条件。成否は、止める判定と同じ stop_causes から作る。 */
+static size_t keep_conds(const line_in_t *in, line_cond_t *out) {
+    static const struct { line_cond_id_t id; line_cause_t cause; } KEEP[] = {
+        {COND_LINK, CAUSE_LINK}, {COND_ESTOP, CAUSE_ESTOP}, {COND_DOOR, CAUSE_DOOR}, {COND_LIMITS, CAUSE_LIMITS},
+    };
+    const unsigned causes = stop_causes(in);
+    const size_t   count  = in->online ? sizeof KEEP / sizeof KEEP[0] : 1; /* 切れていれば、先頭の接続だけ */
+    for (size_t i = 0; i < count; ++i) {
+        out[i] = (line_cond_t){.id = KEEP[i].id, .keep = true, .ok = !(causes & LINE_CAUSE_BIT(KEEP[i].cause))};
+    }
+    return count;
+}
+
+size_t line_conds(const line_t *l, const line_in_t *in, line_cond_t out[LINE_MAX_CONDS]) {
+    const line_step_t step = l->step == LINE_FAULT ? l->stopped_step : l->step;
+    const size_t      n    = in->online ? step_conds(step, l, in, out) : 0;
+    return n + keep_conds(in, out + n);
+}
+
+/* 必須の条件が全部そろい、どの組も1つ以上そろったか。 */
+static bool conds_met(const line_cond_t *c, size_t n) {
+    unsigned groups = 0, met = 0;
+    for (size_t i = 0; i < n; ++i) {
+        if (c[i].group == 0 && !c[i].ok) return false;
+        groups |= 1u << c[i].group;
+        if (c[i].ok) met |= 1u << c[i].group;
+    }
+    return met == groups;
+}
+
+static bool cond_ok(const line_cond_t *c, size_t n, line_cond_id_t id) {
+    for (size_t i = 0; i < n; ++i) {
+        if (c[i].id == id) return c[i].ok;
+    }
+    return false;
+}
+
+/* 条件がそろったときの次の工程。ワークがストッパ位置に残っていれば、搬送を飛ばす。 */
+static line_step_t step_after(line_step_t step, const line_cond_t *c, size_t n) {
+    switch (step) {
+    case LINE_WAIT:
+        if (cond_ok(c, n, COND_AT_STOPPER)) return LINE_LOWER;
+        return cond_ok(c, n, COND_PRESENT) || cond_ok(c, n, COND_FOLLOWER) ? LINE_CONVEY : LINE_SEARCH;
+    case LINE_SEARCH:
+        /* なければ異常にせず待つ。止まっている間に、人が取り除いたのかもしれない。 */
+        if (cond_ok(c, n, COND_SEARCH_TIME)) return LINE_WAIT;
+        return cond_ok(c, n, COND_AT_STOPPER) ? LINE_LOWER : LINE_CONVEY;
+    case LINE_EJECT: return LINE_WAIT;
+    default:         return (line_step_t)(step + 1);
     }
 }
 
 static line_step_t next_step(const line_t *l, const line_in_t *in) {
-    if (l->step == LINE_WAIT) return find_work(l, in);
-    if (l->step == LINE_SEARCH) {
-        /* なければ異常にせず待つ。止まっている間に、人が取り除いたのかもしれない。 */
-        return l->in_step >= SEARCH_TIME ? LINE_WAIT : find_work(l, in);
-    }
-    if (!step_done(l, in))    return l->step;
-    return l->step == LINE_EJECT ? LINE_WAIT : (line_step_t)(l->step + 1);
+    line_cond_t  c[LINE_MAX_CONDS];
+    const size_t n = step_conds(l->step, l, in, c);
+    return conds_met(c, n) ? step_after(l->step, c, n) : l->step;
 }
 
 static void run_steps(line_t *l, const line_in_t *in, PLC_TIME dt) {
@@ -102,9 +183,9 @@ static void run_steps(line_t *l, const line_in_t *in, PLC_TIME dt) {
         enter(l, next);
         return;
     }
-    if (l->step == LINE_WAIT && l->not_up_for >= CYL_LIMIT) enter(l, LINE_FAULT);
-    const PLC_TIME limit = step_limit(l->step);
-    if (limit && l->in_step >= limit) enter(l, LINE_FAULT);
+    const PLC_TIME limit = line_step_limit(l->step);
+    const bool     late  = limit && l->in_step >= limit;
+    if (late || (l->step == LINE_WAIT && l->not_up_for >= CYL_LIMIT)) stop(l, LINE_CAUSE_BIT(CAUSE_TIMEOUT));
 }
 
 void line_run(line_t *l, const line_in_t *in, line_out_t *out, PLC_TIME dt) {
@@ -112,12 +193,12 @@ void line_run(line_t *l, const line_in_t *in, line_out_t *out, PLC_TIME dt) {
     if (in->online) l->was_online = true;
     if (!l->was_online) return; /* 起動してから初めてつながるまでは、異常にせず待つ */
 
-    if (l->step == LINE_FAULT)  run_fault(l, in);
-    else if (stop_cause(in))    enter(l, LINE_FAULT);
-    else                        run_steps(l, in, dt);
+    const unsigned causes = stop_causes(in);
+    if (l->step == LINE_FAULT) run_fault(l, in);
+    else if (causes)           stop(l, causes);
+    else                       run_steps(l, in, dt);
     /* 異常になったスキャンで、もうドアが開いていることがある（ドア開が原因のとき）。 */
     if (l->step == LINE_FAULT) {
-        l->follower = false; /* 止まっている間に、人がワークを取り除くかもしれない */
         if (in->online && !in->door_closed) l->door_opened = true;
         return;
     }

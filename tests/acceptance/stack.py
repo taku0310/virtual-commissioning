@@ -84,7 +84,11 @@ class Stack:
         self._run("start", service)
 
     def plc_status(self) -> dict:
-        """代役PLCの状態。まだ起動していなければ空。接続がそろわない間は終了コードが0にならない。"""
+        """代役PLCの状態（softplc --status の JSON）。コンテナに入れないなど、JSON が読めなければ空。
+
+        代役PLCの準備前は、空ではなく、role が null で error のある値になる。
+        終了コードは見ない（接続がそろわない間は0にならない）。
+        """
         r = self._compose("exec", "-T", PLC_SERVICE, "softplc", "--status", timeout=10)
         try:
             return json.loads(r.stdout)
@@ -93,3 +97,17 @@ class Stack:
 
     def plc_online(self) -> bool:
         return self.plc_status().get("devices") == {"online": 1, "total": 1}
+
+    def _plc_watch_once(self) -> subprocess.CompletedProcess:
+        return self._compose("exec", "-T", PLC_SERVICE, "softplc-watch", "--once", timeout=10)
+
+    def plc_recording(self) -> bool:
+        """代役PLCの記録に今の状態が出るか（softplc-watch --once の終了コードが0）。"""
+        return self._plc_watch_once().returncode == 0
+
+    def plc_record(self) -> list[dict]:
+        """代役PLCの記録（softplc-watch --once の各行）。読めなければ失敗にする。"""
+        r = self._plc_watch_once()
+        # 読めない理由は、標準出力に JSON の行で出る。
+        assert r.returncode == 0, f"softplc-watch --once: 終了コード {r.returncode}: {r.stdout}{r.stderr}"
+        return [json.loads(line) for line in r.stdout.splitlines()]
