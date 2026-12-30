@@ -87,14 +87,14 @@ def test_record_is_on(oip_stack):
 ```
 
 - [ ] **Step 3:** `stack.py` に `plc_record` を足し、`bash tests/acceptance/run.sh -k stop_record` を動かす。Expected: 終了コード4（記録がない）で失敗。`plc_status` と違い、失敗を空の値に置き換えない
-- [ ] **Step 4:** `softplc.conf` の `[core]` に足し、同じコマンドが合格
+- [x] **Step 4:** `softplc.conf` の `[core]` に足し、同じコマンドが合格
 
 ```ini
 # 停止理由と信号の変化を記録する。softplc-watch で読む。制御には使わない。
 trace    = on
 ```
 
-- [ ] **Step 5:** 版を上げたので、受け入れ試験を全部やり直す。`python3 scripts/check.py`。Expected: 終了コード0。Dockerがない環境では `python3 scripts/check.py --quick` と、部品の単体テスト（`scripts/check.py` の FULL の cmake と ctest の3行）だけを動かし、残りは Task 5 のPRのCIで確かめる
+- [x] **Step 5:** 版を上げたので、受け入れ試験を全部やり直す。`python3 scripts/check.py`。Expected: 終了コード0。Dockerがない環境では `python3 scripts/check.py --quick` と、部品の単体テスト（`scripts/check.py` の FULL の cmake と ctest の3行）だけを動かし、残りは Task 5 のPRのCIで確かめる
 - [x] **Step 6:** コミット「代役PLCの版を上げ、記録を有効にする」
 
 ### Task 2: line.c が、待っている条件と停止原因を答える
@@ -449,9 +449,9 @@ def test_lost_link_is_the_only_cause(oip_stack):
   - 「小型設備のサイクルと、異常からの復帰」に、停止理由の見方を足す。コマンドは `docker compose exec -T softplc softplc-watch --once`。`stop` の行が停止の記録（直近32回）で、番号の名前は `hello` の行にあること、代役PLCを再起動すると記録が消えることを書く。
   - 「起動と停止（Mac 1台）」に、更新のしかたを足す。`git pull`、`git submodule update --init --recursive`、`docker compose up -d --build` の3つ。`.env` は変えなくてよい。
   - 「信号を変えるとき」に、`signals.json` も作り直されることを足す。
-- [ ] **Step 3:** `bash tests/acceptance/run.sh -k stop_record`。Expected: 4件合格。Dockerがない環境では動かさず、Step 5 のCIで確かめる
+- [x] **Step 3:** `bash tests/acceptance/run.sh -k stop_record`。Expected: 4件合格。Dockerがない環境では動かさず、Step 5 のCIで確かめる
 - [x] **Step 4:** `python3 scripts/check.py --quick` が終了コード0。`/code-review` と `/quality-review` を行い、指摘を直す。コミットする
-- [ ] **Step 5:** 下書きのPRを作り、番号をこの行に `PR #N` と書く（PR #5）。Expected: CIの `check` と `arm64` が成功し、どちらのログでも `test_stop_record.py` の4件と、今ある受け入れ試験が全部合格
+- [x] **Step 5:** 下書きのPRを作り、番号をこの行に `PR #N` と書く（PR #5）。Expected: CIの `check` と `arm64` が成功し、どちらのログでも `test_stop_record.py` の4件と、今ある受け入れ試験が全部合格
 - [ ] **Step 6:** ユーザーの Mac で確かめてもらう。ブランチを取り込み、READMEの更新の3つのコマンドで起動し、OIPを実行し、画面で安全ドアを開けてから `docker compose exec -T softplc softplc-watch --once` を動かす。Expected: 最後の `stop` の行の `causes` が `[3]`。結果をPRに記録し、マージはユーザーが決める
 
 ## 実装で計画から変えたこと
@@ -467,7 +467,8 @@ def test_lost_link_is_the_only_cause(oip_stack):
 
 確かめ方の限り:
 
-- Task 1 Step 3 の「記録がないと失敗する」は、Dockerがない環境で実装したため見ていない。
+- Task 1 Step 3 の「記録がないと失敗する」は、Dockerがない環境で実装したため見ていない。そのため、チェックを付けていない。
+- Dockerが要る試験は、PR #5 のCIで確かめた（`2f5bdd2`、2026-12-30）。`check` と `arm64` のどちらも、受け入れ試験の26件が全部合格（`test_stop_record.py` の4件を含む）。
 
 ## 1-C の計画に引き継ぐこと
 
