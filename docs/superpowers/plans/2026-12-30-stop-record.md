@@ -267,7 +267,7 @@ static void test_wait_and_search_conditions(void) {
 
 時間は、小数2桁に切り捨てる。四捨五入すると、0.5秒に届いていないのに `0.50秒` と出る。
 
-- [ ] **Step 1: 失敗する試験を足す。** 5つの試験を `main()` の最後で呼ぶ。今ある試験の行は変えない
+- [x] **Step 1: 失敗する試験を足す。** 5つの試験を `main()` の最後で呼ぶ。今ある試験の行は変えない
 
 ```c
 /* 記録に渡した内容。工程の番号は 1=待機、2=搬送、3=下降 …、7=探索。 */
@@ -326,13 +326,13 @@ static void test_reports_elapsed_time(void) {
 }
 ```
 
-- [ ] **Step 2:** `cmake --build build/small-line -j4 && ctest --test-dir build/small-line --output-on-failure`。Expected: `test_register` が、登録の数が0のため失敗
-- [ ] **Step 3:** `register.c` を書く。`line_run` のあとに、`static void report(plc_diag_t *d, const line_t *l, const line_in_t *in)` を毎スキャン呼ぶ。
+- [x] **Step 2:** `cmake --build build/small-line -j4 && ctest --test-dir build/small-line --output-on-failure`。Expected: `test_register` が、登録の数が0のため失敗
+- [x] **Step 3:** `register.c` を書く。`line_run` のあとに、`static void report(plc_diag_t *d, const line_t *l, const line_in_t *in)` を毎スキャン呼ぶ。
   - 状態は、異常なら `PLC_DIAG_STOPPED`、一度もつながっていなければ `PLC_DIAG_WAIT_LINK`、ほかは `PLC_DIAG_RUNNING`
   - 工程は、異常なら `stopped_step`、ほかは `step`
   - 登録が失敗したら、その結果を `softplc_register_programs` から返す（代役PLCは起動をやめる）
-- [ ] **Step 4:** 同じコマンド。Expected: 2件合格（`test_register` は、本物の時計で下降の3.2秒を待つので約4秒かかる）
-- [ ] **Step 5:** コミット「小型設備の工程、条件、停止原因を記録に渡す」
+- [x] **Step 4:** 同じコマンド。Expected: 2件合格（`test_register` は、本物の時計で下降の3.2秒を待つので約4秒かかる）
+- [x] **Step 5:** コミット「小型設備の工程、条件、停止原因を記録に渡す」
 
 ### Task 4: 信号名のファイルを生成する
 
