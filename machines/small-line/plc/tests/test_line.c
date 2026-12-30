@@ -291,6 +291,64 @@ static void test_timers_restart_after_reset(void) {
     scan_ms(9000); CHECK_EQ_INT(g_l.step, LINE_CONVEY);
 }
 
+/* 条件を番号で探す。なければ NULL。 */
+static const line_cond_t *cond(line_cond_id_t id) {
+    static line_cond_t c[LINE_MAX_CONDS];
+    const size_t n = line_conds(&g_l, &g_in, c);
+    for (size_t i = 0; i < n; ++i) if (c[i].id == id) return &c[i];
+    return NULL;
+}
+#define CHECK_COND(cond_id, want) \
+    do { const line_cond_t *c_ = cond(cond_id); CHECK(c_ && c_->ok == (want)); } while (0)
+#define CHECK_STOP(from, bits) \
+    do { CHECK_FAULT(); CHECK_EQ_INT(g_l.stopped_step, from); CHECK_EQ_INT(g_l.causes, bits); } while (0)
+
+/* 原因のビット: 切断2、非常停止4、安全ドア8、上下限の同時ON 16、時間切れ32。 */
+static void test_stop_keeps_step_and_causes(void) {
+    to_convey(); g_in.online = false;      scan(); CHECK_STOP(LINE_CONVEY, 2);
+    to_lower();  g_in.estop_ok = false;    scan(); CHECK_STOP(LINE_LOWER, 4);  CHECK_COND(COND_ESTOP, false);
+    to_eject();  g_in.door_closed = false; scan(); CHECK_STOP(LINE_EJECT, 8);  CHECK_COND(COND_DOOR, false);
+    to_lower();  g_in.cyl_down = true;     scan(); CHECK_STOP(LINE_LOWER, 16); CHECK_COND(COND_LIMITS, false);
+    to_convey(); g_in.estop_ok = g_in.door_closed = false; scan(); CHECK_STOP(LINE_CONVEY, 12);
+}
+
+/* 切れると入力が全部0になり、非常停止もドアも崩れて見えるが、原因は切断だけ。 */
+static void test_comm_loss_is_the_only_cause(void) {
+    to_convey(); memset(&g_in, 0, sizeof g_in); scan();
+    CHECK_STOP(LINE_CONVEY, 2);
+    line_cond_t c[LINE_MAX_CONDS];
+    CHECK_EQ_INT(line_conds(&g_l, &g_in, c), 1);
+    CHECK_COND(COND_LINK, false);
+}
+
+static void test_timeout_shows_what_was_missing(void) {
+    to_convey(); scan_ms(10000); CHECK_STOP(LINE_CONVEY, 32); CHECK_COND(COND_AT_STOPPER, false); CHECK_COND(COND_CYL_UP, true);
+    to_lower();  scan_ms(3200);  CHECK_STOP(LINE_LOWER, 32);  CHECK_COND(COND_CYL_DOWN, false);
+    CHECK(g_l.in_step == PLC_TIME_MS(3200)); /* 止まるまでの時間が残る */
+    to_raise();  scan_ms(3000);  CHECK_STOP(LINE_RAISE, 32);  CHECK_COND(COND_CYL_UP, false);
+    to_eject();  scan_ms(10000); CHECK_STOP(LINE_EJECT, 32);  CHECK_COND(COND_STOPPER_CLEAR, false);
+    setup(); g_in.cyl_up = false; scan_ms(3000); CHECK_STOP(LINE_WAIT, 32); CHECK_COND(COND_CYL_UP, false);
+}
+
+/* 止まったあとも、条件は今の入力で出し、原因は止まったときのまま残す。 */
+static void test_conditions_stay_live_after_a_stop(void) {
+    to_convey(); scan_ms(10000); CHECK_COND(COND_AT_STOPPER, false);
+    g_in.work_at_stopper = true; g_in.estop_ok = false; scan();
+    CHECK_COND(COND_AT_STOPPER, true); CHECK_COND(COND_ESTOP, false);
+    CHECK_STOP(LINE_CONVEY, 32);
+}
+
+static void test_wait_and_search_conditions(void) {
+    setup();
+    CHECK_COND(COND_CYL_UP, true); CHECK_COND(COND_PRESENT, false); CHECK_COND(COND_FOLLOWER, false);
+    CHECK_EQ_INT(cond(COND_CYL_UP)->group, 0); CHECK_EQ_INT(cond(COND_PRESENT)->group, 1);
+    CHECK(cond(COND_SEARCH_DUE) == NULL);
+    to_convey(); g_in.cyl_up = false; close_after_open(); /* 上限待ちで、待機にとどまる */
+    CHECK_EQ_INT(g_l.step, LINE_WAIT); CHECK_COND(COND_SEARCH_DUE, true); CHECK_COND(COND_CYL_UP, false);
+    to_search(); scan_ms(1000);
+    CHECK_COND(COND_SEARCH_TIME, false); CHECK(cond(COND_SEARCH_TIME)->elapsed == PLC_TIME_MS(1000));
+}
+
 int main(void) {
     test_one_cycle();
     test_hold_time();
@@ -319,5 +377,10 @@ int main(void) {
     test_comm_loss_during_door_cycle();
     test_second_fault_needs_its_own_door_cycle();
     test_timers_restart_after_reset();
+    test_stop_keeps_step_and_causes();
+    test_comm_loss_is_the_only_cause();
+    test_timeout_shows_what_was_missing();
+    test_conditions_stay_live_after_a_stop();
+    test_wait_and_search_conditions();
     TEST_REPORT("test_line");
 }
