@@ -84,6 +84,23 @@ static void test_everything_is_registered(void) {
     teardown();
 }
 
+/* 時間の条件（番号7、8、9）の required は、line.c の時間と別に書くので、決め打ちで確かめる。 */
+static void test_time_conds_say_how_long(void) {
+    static const struct { uint16_t id; const char *required; } want[] = {
+        {7, "0.5秒以上"}, {8, "0.5秒以上"}, {9, "5秒以上"},
+    };
+    setup(1);
+    const plc_diag_defs_t *d = &plc_runtime_diag(g_rt)->defs;
+    for (size_t i = 0; i < 3; ++i) {
+        const char *required = NULL;
+        for (uint32_t k = 0; k < d->cond_count; ++k) {
+            if (d->conds[k].id == want[i].id) required = d->conds[k].required;
+        }
+        CHECK(required && strcmp(required, want[i].required) == 0);
+    }
+    teardown();
+}
+
 static void test_reports_link_and_running(void) {
     setup(0); scan();
     CHECK_EQ_INT(now()->state, PLC_DIAG_WAIT_LINK); CHECK_EQ_INT(now()->cond_count, 1); CHECK_VALUE(10, false, "切断");
@@ -163,6 +180,7 @@ int main(void) {
     test_addresses();
     test_door_and_estop();
     test_everything_is_registered();
+    test_time_conds_say_how_long();
     test_reports_link_and_running();
     test_reports_a_stop();
     test_reports_a_timeout();

@@ -29,6 +29,8 @@ from vrio_gen.model import Device, IoListError, Signal, load_device  # noqa: E40
 
 # 代役PLC（soft-program-app の scanner）は、入力の先頭に、機器1台につき接続状態を1バイト置く。
 HEALTH_BYTES = 1
+HEALTH_BYTE = 0  # 接続状態のバイトの位置
+GENERATED_NOTE = "自動生成・編集禁止: io_list/ から生成。変更は I/Oリストを編集して tools/gen_machine.py を実行"
 
 
 def plc_signals(d: Device) -> list[tuple[str, tuple[Signal, ...]]]:
@@ -39,12 +41,12 @@ def plc_signals(d: Device) -> list[tuple[str, tuple[Signal, ...]]]:
 
 def signals_header(d: Device) -> str:
     out = [
-        "/* 自動生成・編集禁止: io_list/ から生成。変更は I/Oリストを編集して tools/gen_machine.py を実行 */",
+        f"/* {GENERATED_NOTE} */",
         "#ifndef SMALL_LINE_SIGNALS_H",
         "#define SMALL_LINE_SIGNALS_H",
         "",
         "/* 接続状態のバイト。入力（%I）の先頭にある。 */",
-        "#define HEALTH_BYTE 0",
+        f"#define HEALTH_BYTE {HEALTH_BYTE}",
     ]
     titles = {"I": "PLC入力（%I）", "Q": "PLC出力（%Q）"}
     for area, signals in plc_signals(d):
@@ -57,11 +59,11 @@ def signals_header(d: Device) -> str:
 def signals_json(d: Device) -> str:
     """信号名のファイル。番地とサイズは、接続状態のバイトを含めた、PLCから見た値。"""
     doc = {
-        "note": "自動生成・編集禁止: io_list/ から生成。変更は I/Oリストを編集して tools/gen_machine.py を実行",
+        "note": GENERATED_NOTE,
         "version": 1,
         "input_bytes": d.in_size + HEALTH_BYTES,
         "output_bytes": d.out_size,
-        "health": [{"byte": 0, "device": d.name}],
+        "health": [{"byte": HEALTH_BYTE, "device": d.name}],
         "signals": [{"area": area, "byte": s.byte, "bit": s.bit, "name": s.name, "desc": s.desc}
                     for area, signals in plc_signals(d) for s in signals],
     }

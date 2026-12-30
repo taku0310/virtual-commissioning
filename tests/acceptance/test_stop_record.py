@@ -26,7 +26,7 @@ def next_stop(stack, before, timeout_s):
 
 
 def test_record_is_on(oip_stack):
-    wait_until(oip_stack.plc_status, 30, "代役PLCの起動", 0.2)
+    wait_until(oip_stack.plc_recording, 30, "代役PLCの記録", 0.2)
     lines = {line["type"]: line for line in oip_stack.plc_record()}
     assert (lines["hello"]["input_bytes"], lines["hello"]["output_bytes"]) == (11, 8)  # 接続状態1 + 入力10、出力8
     assert len(lines["state"]["i"]) == 22  # 16進で1バイト2文字
@@ -34,7 +34,7 @@ def test_record_is_on(oip_stack):
 
 def test_signal_names_fit_the_running_plc(oip_stack):
     names = json.loads((ROOT / "machines/small-line/generated/signals.json").read_text(encoding="utf-8"))
-    wait_until(oip_stack.plc_status, 30, "代役PLCの起動", 0.2)
+    wait_until(oip_stack.plc_recording, 30, "代役PLCの記録", 0.2)
     hello = oip_stack.plc_record()[0]
     assert (hello["input_bytes"], hello["output_bytes"]) == (names["input_bytes"], names["output_bytes"])
 
