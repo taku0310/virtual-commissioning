@@ -1,0 +1,8 @@
+{
+  "name": "vc-acceptance",
+  "private": true,
+  "description": "ブラウザの試験（web.cjs）が使う道具",
+  "devDependencies": {
+    "playwright": "1.66.1"
+  }
+}

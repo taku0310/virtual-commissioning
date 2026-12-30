@@ -1,0 +1,18 @@
+# 画面なしのOIP。受け入れ試験のときだけ、compose.yml に重ねて使う（tests/acceptance/run.sh）。
+services:
+  oip:
+    image: vc-oip-headless:latest
+    build:
+      context: .
+      dockerfile: tools/oip-headless/Dockerfile
+    profiles: [oip]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      OIP_MODE: "${OIP_MODE:-scene}"
+      OIP_PROJECT: /project
+    volumes:
+      - ./machines/small-line/oip:/project:ro
+    networks:
+      vrio_net:
+        ipv4_address: 192.168.250.20

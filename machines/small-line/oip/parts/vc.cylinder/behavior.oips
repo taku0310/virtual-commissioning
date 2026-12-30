@@ -1,0 +1,17 @@
+oip VcCylinder {
+  param travelTime: number = 1 {
+    unit: "s", min: 0.1, max: 10, step: 0.1, label: "片道の時間",
+    desc: "上限から下限まで、または下限から上限まで動く時間。"
+  };
+  input commandTag: bool = "" {
+    label: "下降の指令", group: "Comms",
+    desc: "ONの間は下がり、OFFで上がる。"
+  };
+  output upTag: bool = "" { label: "上限", group: "Comms", desc: "上限にいる間だけON。" };
+  output downTag: bool = "" { label: "下限", group: "Comms", desc: "下限にいる間だけON。" };
+
+  component positionDrive {
+    joint: "stroke", min: 0, max: 0.2, travelTimeParam: "travelTime",
+    commandTagParam: "commandTag", atMinTagParam: "upTag", atMaxTagParam: "downTag"
+  };
+}

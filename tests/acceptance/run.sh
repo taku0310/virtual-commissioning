@@ -12,6 +12,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 export VRIO_NETWORK=vc_test_net
 export COMPOSE_PROJECT_NAME=vc-test
+export COMPOSE_FILE=compose.yml:tests/acceptance/oip.compose.yml
 
 if git submodule status --recursive | grep -q '^-'; then
   echo "サブモジュールが取得されていません。git submodule update --init --recursive を実行してください。" >&2
@@ -19,13 +20,17 @@ if git submodule status --recursive | grep -q '^-'; then
 fi
 
 if [ "${VC_SKIP_BUILD:-}" != 1 ]; then
-  docker compose build
+  docker compose --profile oip build
 fi
+
+# シーンと、画面なしのOIPの試験。仮想リモートI/Oは使わない。
+docker run --rm --network none -v "$ROOT/machines/small-line/oip:/app/machines/small-line/oip:ro" \
+  vc-oip-headless:latest node --test 'tools/oip-headless/test/*.test.mjs'
 
 created_network=
 cleanup() {
   local rc=$?
-  docker compose down -v --remove-orphans || true
+  docker compose --profile oip down -v --remove-orphans || true
   if [ -n "$created_network" ]; then
     docker network rm "$VRIO_NETWORK" >/dev/null || true
   fi

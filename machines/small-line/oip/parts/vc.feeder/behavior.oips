@@ -1,0 +1,30 @@
+oip VcFeeder {
+  param product: string = "oip.box" { product: true, label: "ワーク" };
+  param workLength: number = 0.3 { unit: "m", min: 0.1, max: 1, step: 0.05, label: "ワークの長さ" };
+  param workWidth: number = 0.3 { unit: "m", min: 0.1, max: 1, step: 0.05, label: "ワークの幅" };
+  param workHeight: number = 0.2 { unit: "m", min: 0.1, max: 1, step: 0.05, label: "ワークの高さ" };
+  param settle: number = 0.5 {
+    unit: "s", min: 0, max: 10, step: 0.1, label: "置くまでの時間",
+    desc: "コンベアが止まり、設備が空になってから、ワークを置くまでの時間。"
+  };
+  // 1回の投入で1個だけ。続けて出さないよう、間隔を長くする。
+  param again: number = 3600 { hidden: true };
+  input runTag: bool = "" {
+    label: "コンベア運転", group: "Comms",
+    desc: "コンベアと同じ番地。ONの間は置かない。"
+  };
+  output countTag: int = "" { label: "投入した数", group: "Comms" };
+  // 部品の中だけで使う。番地でない名前なので、PLCには届かない。
+  output occupied: bool = "VC_OCCUPIED" { hidden: true };
+  output release: bool = "VC_RELEASE" { hidden: true };
+
+  timer ready = after(settle, !runTag && !previous(occupied));
+  write release = ready;
+
+  component zoneSensor { zone: "line", presentTagParam: "occupied" };
+  component spawner {
+    productParam: "product", intervalParam: "again", offset: [0, 0.005, 0], offsetTo: "underside",
+    runFrom: "release", countTagParam: "countTag",
+    productParams: { length: "workLength", width: "workWidth", height: "workHeight" }
+  };
+}

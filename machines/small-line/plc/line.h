@@ -11,7 +11,7 @@
 
 #include "softplc/plc_types.h"
 
-/* 工程は、この並びの順に進む。 */
+/* 1サイクルは、待機から排出まで、この並びの順に進む。 */
 typedef enum {
     LINE_WAIT,   /* 待機 */
     LINE_CONVEY, /* 搬送 */
@@ -19,6 +19,7 @@ typedef enum {
     LINE_HOLD,   /* 保持 */
     LINE_RAISE,  /* 上昇 */
     LINE_EJECT,  /* 排出 */
+    LINE_SEARCH, /* 探索。異常から復帰したあと、センサーの間に残ったワークを運ぶ */
     LINE_FAULT   /* 異常。安全ドアの開け閉めで復帰する */
 } line_step_t;
 
@@ -41,6 +42,7 @@ typedef struct {
     PLC_TIME    not_up_for;  /* 待機中、シリンダ上限がOFFの時間 */
     bool        was_present; /* 前のスキャンの在荷 */
     bool        follower;    /* 次のワークが、コンベアの運転中に在荷センサーに来た。覚えるのは1個分 */
+    bool        search;      /* 異常から復帰したので、残ったワークを探す */
     bool        was_online;  /* 一度でも接続した */
     bool        door_opened; /* 異常のあと、接続中にドアが開いた */
 } line_t;

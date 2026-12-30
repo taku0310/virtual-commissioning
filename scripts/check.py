@@ -39,6 +39,7 @@ BASE: list[list[str]] = [
 QUICK: list[list[str]] = [
     [sys.executable, "-m", "ruff", "check", "."],
     [sys.executable, "tools/gen_machine.py", "--check", "machines/small-line"],
+    [sys.executable, "tools/check_scene.py", "machines/small-line"],
     [sys.executable, "-m", "pytest", "-q", "tests/machine"],
     ["cmake", "-S", "machines/small-line/plc/tests", "-B", "build/small-line"],
     ["cmake", "--build", "build/small-line", "-j4"],
@@ -51,9 +52,17 @@ FULL: list[list[str]] = [
     ["cmake", "-S", "parts/soft-program-app", "-B", "build/soft-program-app", "-DSOFTPLC_WERROR=ON"],
     ["cmake", "--build", "build/soft-program-app", "-j4"],
     ["ctest", "--test-dir", "build/soft-program-app", "--output-on-failure"],
-    # Builds the images and runs AT-01 to AT-03 and the 20 cycles. Needs Docker.
+    # Builds the images and runs the headless OIP tests and every acceptance test. Needs Docker.
     ["bash", "tests/acceptance/run.sh"],
+    # The one-Mac setup (mac.env), driven through OIP's page in a browser. Needs Playwright's Chromium.
+    ["bash", "tests/acceptance/mac.sh"],
 ]
+
+# Commands that need Linux: the soft PLC uses clock_nanosleep, and run.sh reaches the containers by
+# their own addresses, which Docker Desktop does not route. mac.sh needs Playwright's Chromium with a
+# software GPU, which only CI sets up. CI runs all of them, also on arm64.
+LINUX_ONLY_PROGRAMS = ("cmake", "ctest")
+LINUX_ONLY = [["bash", "tests/acceptance/run.sh"], ["bash", "tests/acceptance/mac.sh"]]
 
 EMPTY_MESSAGE = (
     "scripts/check.py の {slot} が空です。このプロジェクトのコマンド（{what}）を登録してください。"
@@ -100,11 +109,22 @@ def plan(argv: list[str], root: Path, base: list[list[str]], quick: list[list[st
     return base + quick + ([] if quick_only else full), None
 
 
+def for_platform(commands: list[list[str]], platform: str) -> tuple[list[list[str]], list[list[str]]]:
+    """(commands to run, commands skipped because they need Linux)"""
+    if platform != "darwin":
+        return commands, []
+    skipped = [c for c in commands if c[0] in LINUX_ONLY_PROGRAMS or c in LINUX_ONLY]
+    return [c for c in commands if c not in skipped], skipped
+
+
 def main(argv: list[str]) -> int:
     commands, error = plan(argv, REPO_ROOT, BASE, QUICK, FULL)
     if error:
         print(error, flush=True)
         return 1
+    commands, skipped = for_platform(commands, sys.platform)
+    for cmd in skipped:
+        print(f"SKIPPED（Linuxが要る。CIで確かめる）: {' '.join(cmd)}", flush=True)
     env = {**os.environ, "AI_BASE_IN_CHECK": "1"}
     for cmd in commands:
         print(f"$ {' '.join(cmd)}", flush=True)

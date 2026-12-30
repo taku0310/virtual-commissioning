@@ -1,0 +1,7 @@
+*
+!parts/oip
+parts/oip/.git
+parts/oip/node_modules
+parts/oip/dist
+!tools/oip-web
+tools/oip-web/node_modules

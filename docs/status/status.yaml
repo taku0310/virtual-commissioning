@@ -1,7 +1,7 @@
 # 目的とリスクの台帳。人が書く。進捗ダッシュボード（/dashboard）が読む。
 # 値の中に # を書かない（コメントとして消える）。
 project: VC環境（バーチャルコミッショニング）
-updated: 2026-12-28
+updated: 2026-12-29
 goals:
   - id: G1
     title: 実機のリモートI/Oがなくても、PLCのプロジェクトを変えずに、順序とインターロックを3D設備で検証できる
@@ -11,14 +11,14 @@ risks:
     title: 通信の周期が揺れてEtherNet/IPの接続が切れ、長い試験が成立しないおそれ
     impact: 高
     likelihood: 中
-    countermeasure: 予定（AT-01で1時間の接続を試し、切れた回数を数える）
+    countermeasure: 実施済み（2026-12-28にクラウドの開発環境で1時間つなぎ、切断は0回。CIでも60秒の接続試験を行う）。予定（今の部品の版で1時間の試験をやり直す。工場のPC、macvlan、実機、自社のソフトPLCで試す）
     status: 監視中
-    updated: 2026-12-28
+    updated: 2026-12-29
   - id: R2
     goal: G1
-    title: OIPの更新が速く、版が変わると動作が変わるおそれ
+    title: OIPの更新が速く、版を上げると動作が変わるおそれ
     impact: 中
-    likelihood: 高
-    countermeasure: 予定（2段目でOIPをサブモジュールにして版を固定する）
+    likelihood: 低
+    countermeasure: 実施済み（OIPをサブモジュールにして版を固定し、改造せずに使う。CIで同じシーンの受け入れ試験を行う）。予定（版を上げるときは、画面なしのOIPと自作の部品を試し直す）
     status: 監視中
-    updated: 2026-12-28
+    updated: 2026-12-29

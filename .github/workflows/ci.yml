@@ -55,5 +55,46 @@ jobs:
       - name: レビューCSVの形式チェック（未完了の指摘があっても失敗にしない）
         run: python3 scripts/ci/validate_reviews.py
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: ブラウザの試験の道具を入れる
+        run: |
+          npm ci --prefix tests/acceptance --no-audit --no-fund
+          npx --prefix tests/acceptance playwright install --with-deps chromium
+
       - name: scripts/check.py（QUICK + FULL）
         run: python3 scripts/check.py
+
+  # ユーザーのMac（M1、arm64）のDockerで動くものと同じCPU向けのイメージを作って試す。
+  arm64:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 開発用の道具を入れる
+        run: python3 -m pip install -r requirements-dev.txt
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: ブラウザの試験の道具を入れる
+        run: |
+          npm ci --prefix tests/acceptance --no-audit --no-fund
+          npx --prefix tests/acceptance playwright install --with-deps chromium
+
+      - name: Mac 1台の構成の試験
+        run: bash tests/acceptance/mac.sh
+
+      - name: 受け入れ試験
+        run: bash tests/acceptance/run.sh

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "spec": "docs/superpowers/specs/2026-12-28-vc-stage2-move-design.md",
+  "plan": "docs/superpowers/plans/2026-12-28-vc-stage2-move.md",
+  "checkedAt": "2026-12-29T13:28:33Z",
+  "commit": "0c6daaa7daa0d856d5d2a50157190f133a1496fd",
+  "files": [
+    "compose.yml",
+    "compose.mac.yml",
+    "mac.env",
+    "machines/small-line/oip",
+    "machines/small-line/vrio.env",
+    "tools/oip-headless",
+    "tools/oip-web",
+    "compose.oip.yml",
+    "tools/check_scene.py",
+    "tests/acceptance",
+    "docs/oip-web.md",
+    ".github/workflows/at04-repeat.yml",
+    "parts/softplc-io-sim",
+    "parts/oip"
+  ],
+  "drifts": [],
+  "unchecked": [
+    "画面なしのOIPの受け入れ試験は今回は動かしていない（コードと、GitHub Actionsの結果を見た）"
+  ]
+}
