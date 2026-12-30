@@ -45,7 +45,7 @@ static const cond_name_t CONDS[] = {
 static const struct { line_cause_t cause; const char *text, *recovery; } CAUSES[] = {
     {CAUSE_LINK, "リモートI/Oとの通信が切れた", "通信が戻ってから、安全ドアを開けて閉める"},
     {CAUSE_ESTOP, "非常停止解除がOFFになった", "非常停止を解除してから、安全ドアを開けて閉める"},
-    {CAUSE_DOOR, "安全ドアが開いた", "安全ドアを閉める"},
+    {CAUSE_DOOR, "安全ドアが開いた", "原因をなくしてから、安全ドアを閉める。動かなければ、もう一度開けて閉める"},
     {CAUSE_LIMITS, "シリンダ上限と下限が同時にONになった", "センサーを直してから、安全ドアを開けて閉める"},
     {CAUSE_TIMEOUT, "工程が制限時間内に終わらなかった", "成立していない条件を直してから、安全ドアを開けて閉める"},
 };
