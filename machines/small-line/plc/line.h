@@ -71,10 +71,12 @@ typedef struct {
 /** 1スキャン分進める。 @param dt 前のスキャンからの時間（ナノ秒、0以上） */
 void line_run(line_t *l, const line_in_t *in, line_out_t *out, PLC_TIME dt);
 
-/** 工程の制限時間。0は制限なし。 */
+/** 工程の制限時間。0は制限なし。
+ *  待機中にシリンダ上限がOFFのまま3秒たつと時間切れになるが、この制限には入らない（待機は0）。 */
 PLC_TIME line_step_limit(line_step_t step);
 
 /** 今の工程の条件。異常で止まっているときは、止まった工程の条件を、今の入力で答える。
+ *  時間の条件（番号 7、8、9）の elapsed と ok は、止まったときの値のまま進まない。
  *  @return out に書いた数 */
 size_t line_conds(const line_t *l, const line_in_t *in, line_cond_t out[LINE_MAX_CONDS]);
 

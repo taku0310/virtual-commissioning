@@ -349,6 +349,14 @@ static void test_wait_and_search_conditions(void) {
     CHECK_COND(COND_SEARCH_TIME, false); CHECK(cond(COND_SEARCH_TIME)->elapsed == PLC_TIME_MS(1000));
 }
 
+static void test_keep_and_group(void) {
+    to_hold();
+    CHECK(cond(COND_ESTOP)->keep);
+    CHECK_EQ_INT(cond(COND_HOLD_TIME)->group, 0);
+    setup();
+    CHECK(!cond(COND_CYL_UP)->keep);
+}
+
 int main(void) {
     test_one_cycle();
     test_hold_time();
@@ -382,5 +390,6 @@ int main(void) {
     test_timeout_shows_what_was_missing();
     test_conditions_stay_live_after_a_stop();
     test_wait_and_search_conditions();
+    test_keep_and_group();
     TEST_REPORT("test_line");
 }
