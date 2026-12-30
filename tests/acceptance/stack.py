@@ -93,3 +93,9 @@ class Stack:
 
     def plc_online(self) -> bool:
         return self.plc_status().get("devices") == {"online": 1, "total": 1}
+
+    def plc_record(self) -> list[dict]:
+        """代役PLCの記録（softplc-watch --once の各行）。読めなければ失敗にする。"""
+        r = self._compose("exec", "-T", PLC_SERVICE, "softplc-watch", "--once", timeout=10)
+        assert r.returncode == 0, f"softplc-watch --once: 終了コード {r.returncode}: {r.stderr}"
+        return [json.loads(line) for line in r.stdout.splitlines()]
